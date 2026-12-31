@@ -97,7 +97,7 @@ LESSON({
       { q: "가방 안에 든 편지는 몇 통이야?", o: [["다섯 통", "Five letters.라고 했어."], ["세 통", "three는 세는 중간에 나온 숫자야."], ["두 통", "Two는 문 앞에 있는 사람 수야."]], a: 0, line: 2 },
       { q: "편지를 보낸 사람은?", o: [["소라", "준이 It's Sora.라고 했어."], ["대니얼", "미나가 Is it Daniel?이라고 물었고 준이 No라고 했어."], ["한 씨", "한 씨는 마지막에 문 앞에 있는 사람이야."]], a: 0, line: 7 },
       { q: "문 앞에 있는 사람들은?", o: [["한 씨와 소라", "Two people are at the door. … Mr. Han and Sora!"], ["대니얼과 소라", "대니얼은 문 앞에 없어."], ["새 손님 두 명", "미나가 이름을 말했어. Mr. Han and Sora!"]], a: 0, line: 11 },
-      { q: "a letter가 아니라 an old letter인 까닭은?", o: [["바로 뒤 old가 모음 소리라서", "a와 an은 바로 뒷말의 첫소리로 골라."], ["편지가 여러 통이라서", "an은 하나일 때 써."], ["편지가 오래돼서", "뜻과는 상관없어. 소리로 고르는 거야."]], a: 0, line: 4 },
+      { q: "old letter 앞에 a가 아니라 an이 온 까닭은?", o: [["바로 뒤 old가 모음 소리라서", "a와 an은 바로 뒷말의 첫소리로 골라."], ["편지가 여러 통이라서", "an은 하나일 때 써."], ["편지가 오래돼서", "뜻과는 상관없어. 소리로 고르는 거야."]], a: 0, line: 4 },
     ],
   },
 });
@@ -342,7 +342,7 @@ LESSON({
     ],
     exc: [
       ["am, is, are에는 don't를 안 써", "바쁘지 않다 = I'm not busy. I don't busy는 틀려. 먼저 문장에 동사가 있는지 봐. 없으면 not, 있으면 don't.", "I'm not busy."],
-      ["물건에도 doesn't", "문이 안 열린다 = The door doesn't open. open은 '열려 있는'도 되고 '열리다'도 돼. 여기서는 동사야.", "The door doesn't open."],
+      ["물건에도 doesn't", "문이 안 열린다 = The door doesn't open. open은 두 가지로 써. '열려 있는'이면 isn't open, '열리다'면 doesn't open.", "The door doesn't open."],
       ["몰라 = 안다 + 안", "영어에는 '모르다'라는 단어가 따로 없어. '없다'도 마찬가지야. don't know, don't have로 말해.", "I don't know."],
     ],
     sum: ["don't + 동사 / 한 명이면 doesn't + 동사", "doesn't 뒤의 동사에는 -s가 없어", "am, is, are 문장은 그대로 not"],

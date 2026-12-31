@@ -11,6 +11,7 @@ function altsOf(en, ko = "", given = []) {
   add(s => / at home\b/.test(s) && s.replace(" at home", " home"));
   add(s => /\b(don't|doesn't) have (?!many\b)/.test(s) && !/[,?]/.test(s) && s.replace(/\b(don't|doesn't) have (?:an? )?/, (_, d) => (d === "don't" ? "have no " : "has no ")));
   if (en === "I'm sorry.") out.push("Sorry.");
+  if (/못 해|못 봐|안 보여|기억하지 못/.test(ko)) add(s => /\b(don't|doesn't|do not|does not) (?!have\b)/.test(s) && s.replace(/\b(don't|doesn't|do not|does not) (?!have\b)/, "can't ")); // '못 ~해'는 can't로 써도 맞음
   add(s => /^Please .*\.$/.test(s) && cap(s.slice(7, -1)) + ", please."); add(s => /, please\.$/.test(s) && "Please " + low(s.slice(0, -9)) + ".");
   if (/\.$/.test(en) && !/please|, /i.test(en)) {
     add(s => { const m = s.match(new RegExp(`^(.+) (${TIMES})\\.$`)); return m && !/ (at|in|for)$/.test(m[1]) && `${cap(m[2])} ${low(m[1])}.`; });

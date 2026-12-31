@@ -20,7 +20,9 @@ const BIG = o => !!o && ["lesson", "week", "skip"].includes(o.kind);
 const sameSess = (o, kind, id) => BIG(o) && (kind === "week" ? o.kind === "week" && o.W === id : ["lesson", "skip"].includes(kind) && o.kind !== "week" && o.L === id);
 function startSess(kind, id) {
   if (sameSess(S.hold, kind, id)) { S.sess = S.hold; S.hold = null; } if (sameSess(S.sess, kind, id)) { ss = S.sess; save(); return go("study"); }
-  if (BIG(S.sess)) S.hold = S.sess; ss = S.sess = newSess(kind, id); noteWeek(); enterStep(); save(); go("study");
+  const o = S.sess, h = S.hold; if (BIG(o)) S.hold = o; ss = S.sess = newSess(kind, id); enterStep();
+  if (!ss.Q.length && ss.steps.length === 1) { ss = S.sess = o; S.hold = h; return go("home"); } // 풀 문제가 하나도 없으면 시작하지 않음
+  noteWeek(); save(); go("study");
 }
 const dropSess = () => { ss = S.sess = S.hold || null; S.hold = null; };
 function enterStep() {
@@ -217,7 +219,7 @@ function renderStudy() {
 // 설명이 길어서 문제가 화면 아래에 있으면 알려 줌
 function belowCue() {
   const t = $(".stage .try, .stage .opts"), under = () => t.getBoundingClientRect().top > innerHeight - 90; if (!t || !under()) return;
-  const b = document.createElement("button"); b.className = "cue"; b.textContent = "읽고 나면 아래에 문제가 있어 ↓"; b.onclick = () => t.scrollIntoView({ block: "center", behavior: "smooth" }); $(".study").append(b);
+  const b = document.createElement("button"); b.className = "cue"; b.textContent = (S.set.fs || 1) > 1 ? "문제 ↓" : "읽고 나면 아래에 문제가 있어 ↓"; b.onclick = () => t.scrollIntoView({ block: "center", behavior: "smooth" }); $(".study").append(b);
   const f = () => { if (!b.isConnected || !under()) { b.remove(); removeEventListener("scroll", f); } }; addEventListener("scroll", f, { passive: true });
 }
 function autoPlay(x) {

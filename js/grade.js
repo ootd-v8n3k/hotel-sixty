@@ -86,11 +86,24 @@ const KIND = {
   blank: ["모르겠음", "모르는 건 틀린 게 아니야. 며칠 뒤에 다시 물어볼게."],
 };
 const FORM_WHY = {
-  s3: (a, b) => (b === "has" ? (a === "haves" ? `${q("have")}는 haves가 아니라 ${q("has")}로 모양이 바뀌어.` : `주인공이 한 명(하나)이라 ${q("have")}가 ${q("has")}로 바뀌어.`) : b === a.replace(/s$/, "") + "es" ? `${q(b.slice(0, -2))}에는 -s가 아니라 -es를 붙여: ${q(b)}` : `he, she, it처럼 한 명(하나)이 주인공이면 동사에 -s가 붙어: ${q(b)}`),
-  "s3-": (a, b, B) => (B.includes("does") ? `-s는 ${q("does")}가 이미 가져갔어. 그래서 뒤의 동사는 원래 모양 ${q(b)}야.` : `주인공이 I, you이거나 여럿이면 동사에 -s를 안 붙여: ${q(b)}`),
-  pl: (a, b) => `여러 개(여러 명)니까 끝에 -s가 필요해: ${q(b)}`,
-  "pl-": (a, b) => `하나니까 -s 없이 ${q(b)}`,
+  s3: (a, b) => (b === "has" ? (a === "haves" ? `${q("have")}는 haves가 아니라 ${q("has")}로 모양이 바뀌어.` : `주인공이 한 명(하나)이라 ${q("have")}가 ${q("has")}로 바뀌어.`) : /s$/.test(a) && b === a.slice(0, -1) + "es" ? `${q(b.slice(0, -2))}에는 -s가 아니라 -es를 붙여: ${q(b)}` : b === a + "es" ? `주인공이 한 명(하나)이라 ${J(a, "이")} ${q(b)}로 바뀌어.` : `he, she, it처럼 한 명(하나)이 주인공이면 동사에 -s가 붙어: ${q(b)}`),
+  "s3-": (a, b, B, had) => (B.includes("does") ? `${had === 2 ? `-s는 ${q("does")}가 이미 가져갔어. 그래서 뒤의 동사는` : had ? `-s는 ${q("does")}가 가져가. 그래서 뒤의 동사는` : `${q("does")}를 넣어야 해. -s는 does가 가져가니까 뒤는`} 원래 모양 ${q(b)}${josa(b, "이야", readOf(b))}.` : `주인공이 I, you이거나 여럿이면 동사에 -s를 안 붙여: ${q(b)}`),
+  pl: (a, b) => (MEN[b] ? `여럿일 때는 -s를 안 붙이고 글자가 바뀌어: ${q(b)}` : /s$/.test(a) && b === a.slice(0, -1) + "es" ? `${q(b.slice(0, -2))}처럼 '스' 소리로 끝나면 -s가 아니라 -es를 붙여: ${q(b)}` : `여러 개(여러 명)니까 끝에 -s가 필요해: ${q(b)}`),
+  "pl-": (a, b) => (MEN[a] ? `한 명은 ${q(b)}${josa(b, "이야", readOf(b))}. ${q(a)}은 여럿일 때 써.` : `하나니까 -s 없이 ${q(b)}`),
 };
+const MEN = { men: 1, women: 1 };
+// 통째로 외우는 때를 나타내는 말. in, at, the를 따로따로 설명하면 더 헷갈려서 한 줄로 알려 줌
+const SET = ["in the morning", "at night"], has = (T, ph) => ` ${T.join(" ")} `.includes(` ${ph} `);
+function setPhrase(A, B) {
+  const ph = SET.find(p => { const n = p.split(" ").pop(); return has(B, p) && A.includes(n) && !has(A, p); }); if (!ph) return null;
+  const T = ph.split(" "), n = A.indexOf(T[T.length - 1]); let i = n; while (i > 0 && ["in", "on", "at", "to", "the", "a", "an"].includes(A[i - 1])) i--;
+  return [...A.slice(0, i), ...T, ...A.slice(n + 1)];
+}
+// 카드의 뜻과 다르게 쓰인 말: open은 do와 함께면 '열리다'. 뜻이 이미 괄호면 덧씌우지 않음
+const koIn = (t, B) => (t === "open" && B.some(x => DO.has(x)) ? "열리다" : koOf(t)), par = k => (!k ? "" : /^\(/.test(k) ? esc(k) : `(${esc(k)})`);
+// doesn't 같은 줄인 말의 철자 실수(dosen't, doens't). 작은따옴표를 빼고 한 글자 차이면 철자 실수 하나로 봄
+const NEG = ["doesn't", "don't", "isn't", "aren't"];
+const negOf = (t, acc) => { const k = glue(t); return k.length < 3 || CONTR[lc(t)] || isWord(k) || NOAP[k] ? null : NEG.find(x => edit(k, glue(x)) === 1 && acc.some(y => has(canon(y).split(" "), CONTR[x]) || rawToks(y).includes(x))) || null; };
 // 결과: { ok, almost, html(이유), best(가까운 정답), diff }
 // ' 를 빼먹은 줄인 말은 맞게 보고 한마디만 해 줌
 const DO = new Set(["do", "does"]);
@@ -99,12 +112,17 @@ const doHint = (b, B) => { const x = B.includes("not") ? (b === "does" ? "doesn'
 const NOAP2 = { its: ["it's", "it is"], were: ["we're", "we are"] };
 const NOAP = { im: "i'm", youre: "you're", hes: "he's", shes: "she's", theyre: "they're", isnt: "isn't", arent: "aren't", dont: "don't", doesnt: "doesn't", didnt: "didn't", wasnt: "wasn't", werent: "weren't", whats: "what's", whos: "who's", wheres: "where's", cant: "can't" };
 function gradeText(ans, acc) {
-  let apo = null; ans = String(ans).replace(/[A-Za-z]+(?:['’][A-Za-z]+)?/g, t => {
+  let apo = null, neg = null; ans = String(ans).replace(/[A-Za-z]+(?:['’][A-Za-z]+)?/g, t => {
     const k = lc(t).replace(/^(is|are|do|does|did|was|were)['’]nt$/, "$1nt"), m = NOAP2[k];
     if (m && acc.some(x => ` ${canon(x)} `.includes(` ${m[1]} `)) && !acc.some(x => rawToks(x).includes(k))) return (apo = m[0]);
-    return NOAP[k] ? (apo = NOAP[k]) : t;
+    if (NOAP[k]) return (apo = NOAP[k]); const n = !neg && negOf(t, acc); if (n) { neg = [lc(t).replace("’", "'"), n]; return n; } return t;
   });
-  const r = gradeRaw(ans, acc); if (apo) { r.apo = apo; if (!r.ok && !(apo === "don't" && r.why.some(w => w.includes("doesn")))) r.why = [...r.why, `작은따옴표는 여기에 찍어: ${q(apo)}`]; } return r;
+  const r = gradeRaw(ans, acc);
+  if (neg) {
+    const w = `철자가 달라: ${q(neg[0])} → ${q(neg[1])}. ${spellWhy(glue(neg[0]), glue(neg[1])).replace(/ <b[^>]*>[a-z]+<\/b> 순서야\.$/, "")}`.trim();
+    if (r.ok) Object.assign(r, { ok: false, almost: true, why: [w], kinds: ["spell"], diff: rawToks(ans).map(t => (t === neg[1] ? neg : [t, t])) });
+    else Object.assign(r, { almost: false, why: [w, ...r.why].slice(0, 3), kinds: uniq(["spell", ...(r.kinds || [])]) });
+  } if (apo) { r.apo = apo; if (!r.ok && !(apo === "don't" && r.why.some(w => w.includes("doesn")))) r.why = [...r.why, `작은따옴표는 여기에 찍어: ${q(apo)}`]; } return r;
 }
 function gradeRaw(ans, acc) {
   const A = rawToks(ans);
@@ -115,14 +133,16 @@ function gradeRaw(ans, acc) {
   const best = cand.map(c => Object.assign(c, align(c.E, c.B))).sort((p, r) => p.cost - r.cost)[0], B = best.B, EA = best.E;
   const sp = acc.find(x => glue(x) === glue(ans)); // 글자는 다 맞고 띄어쓰기만 다름
   if (sp) return { ok: false, almost: true, best: sp, why: ["글자는 다 맞았어. 단어 사이를 띄어 쓰면 돼."], diff: null, kinds: ["space"], space: true };
-  const why = [], kinds = [], P = best.pairs; let typos = 0, other = 0;
+  const why = [], kinds = []; let P = best.pairs, typos = 0, other = 0; const P0 = P;
   for (const c of best.cut) { kinds.push("space"); why.push(`${c.map(q).join(" ")} 사이를 띄어 써.`); }
   if (EA.length === B.length && EA.slice().sort().join() === B.slice().sort().join()) {
     let i = 0; while (EA[i] === B[i]) i++;
     why.push(`단어는 다 맞았는데 순서가 달라. ${i ? `${q(B[i - 1])} 다음에는 ` : "맨 앞에는 "}${J(B[i], "이")} 와야 해.`);
     return { ok: false, best: best.x, why, diff: P, order: true, kinds: ["order", ...kinds] };
   }
+  const EB = setPhrase(EA, B); if (EB) { other++; kinds.push("pair"); why.push(`'아침에'는 ${q("in the morning")}, '밤에'는 ${q("at night")}. 통째로 외우는 말이야.`); P = align(EB, B).pairs; }
   const missing = P.filter(p => !p[0]).map(p => p[1]), extra = P.filter(p => !p[1]).map(p => p[0]);
+  const had = EA.includes("does") ? 2 : P.some(p => p[0] && p[1] === "does") ? 1 : 0; let told = false; // does를 썼는지, 다른 말을 썼는지
   for (const [a, b] of P) {
     if (a === b) continue;
     if (a && b) {
@@ -130,7 +150,7 @@ function gradeRaw(ans, acc) {
       other++; kinds.push((BE.has(a) && BE.has(b)) || (ART.has(a) && ART.has(b)) || ((BE.has(a) || DO.has(a)) && (BE.has(b) || DO.has(b))) ? "pair" : baseOf(a) === baseOf(b) ? "form" : "word");
       if (BE.has(a) && BE.has(b)) why.push(subjectHint(B));
       else if (DO.has(a) && DO.has(b)) why.push(doHint(b, B));
-      else if (BE.has(a) && DO.has(b)) { const v = B.find(t => !DO.has(t) && !BE.has(t) && LEX.get(baseOf(t))?.pos === "동"); why.push(`${v ? `${J(v, "이")} 동사라서` : "다른 동사가 있어서"} ${J(a, "이")} 아니라 ${J(b, "을")} 써.`); }
+      else if (BE.has(a) && DO.has(b)) { const v = B.find(t => !DO.has(t) && !BE.has(t) && LEX.get(baseOf(t))?.pos === "동"); why.push(`${v ? `${J(v, "이")} 동사라서` : B.includes("open") ? `여기 ${q("open")}은 '열리다'라는 동사라서` : "다른 동사가 있어서"} ${J(a, "이")} 아니라 ${J(b, "을")} 써.`); }
       else if (DO.has(a) && BE.has(b)) why.push(`'~이다, ~에 있다'라는 문장에는 다른 동사가 없어. 그래서 ${J(a, "이")} 아니라 ${J(b, "을")} 써.`);
       else if (ART.has(a) && ART.has(b)) {
         if (b === "an") why.push(`뒤 단어의 첫소리가 '아, 에, 이, 오, 우' 같은 모음이라 ${q("an")}이야.`);
@@ -140,9 +160,10 @@ function gradeRaw(ans, acc) {
       }
       else if (baseOf(a) === baseOf(b)) {
         const fa = analyze(a).kind, fb = analyze(b).kind;
-        why.push(FORM_WHY[fb] ? FORM_WHY[fb](a, b, B) : FORM_WHY[fa + "-"] ? FORM_WHY[fa + "-"](a, b, B) : `모양이 달라: ${q(a)} → ${q(b)}`);
+        if (fa === "s3" && fb === "base" && !had && B.includes("does")) told = true;
+        why.push(FORM_WHY[fb] ? FORM_WHY[fb](a, b, B) : FORM_WHY[fa + "-"] ? FORM_WHY[fa + "-"](a, b, B, had) : `모양이 달라: ${q(a)} → ${q(b)}`);
       }
-      else { const ka = koOf(a), kb = koOf(b); why.push(ka && kb ? `${J(a, "은")} '${esc(ka)}'${josa(ka, "이야")}. 여기는 '${esc(kb)}' ${q(b)} 자리야.` : `${q(a)} 자리에는 ${q(b)}${kb ? `(${esc(kb)})` : ""}${josa(b, "이", readOf(b))} 들어가야 해.`); }
+      else { const ka = koOf(a), kb = koIn(b, B); why.push(ka && kb ? `${J(a, "은")} '${esc(ka)}'${josa(ka, "이야")}. 여기는 '${esc(kb)}' ${q(b)} 자리야.` : `${q(a)} 자리에는 ${q(b)}${par(kb)}${josa(b, "이", readOf(b))} 들어가야 해.`); }
     } else other++;
   }
   for (const m of missing) {
@@ -152,8 +173,9 @@ function gradeRaw(ans, acc) {
     else if (BE.has(m)) why.push(`${q(m)}${josa(m, "이", readOf(m))} 빠졌어. '~이다, ~에 있다'를 맡는 말이라 꼭 있어야 해.`);
     else if (m === "a" || m === "an") why.push(`'하나'라는 표시 ${q(m)}${josa(m, "이", m === "a" ? "어" : "언")} 빠졌어.`);
     else if (m === "the") why.push(`듣는 사람도 어느 것인지 아는 말이라 붙이는 ${q("the")}가 빠졌어.`);
+    else if (m === "does" && told) continue;
     else if (m === "do" || m === "does") why.push(`${q(m)}${josa(m, "이", readOf(m))} 빠졌어. 동사로 묻거나 '안 ~해'라고 할 때 필요해.`);
-    else why.push(`${q(m)}${koOf(m) ? `(${esc(koOf(m))})` : ""}${josa(m, "이", readOf(m))} 빠졌어.`);
+    else why.push(`${q(m)}${par(koIn(m, B))}${josa(m, "이", readOf(m))} 빠졌어.`);
   }
   for (const e of extra) { kinds.push("extra");
     if (BE.has(e) && !B.some(t => BE.has(t)) && P.some(p => p[1] && LEX.get(baseOf(p[1]))?.pos === "동")) why.push(`${J(e, "은")} 필요 없어. 동사가 이미 있으면 am, is, are를 같이 쓰지 않아.`);
@@ -162,7 +184,7 @@ function gradeRaw(ans, acc) {
   }
   // 글자 하나 실수뿐이면 '거의 맞음'
   const almost = !other && !missing.length && !extra.length && typos + best.cut.length === 1 && P.every(([a, b]) => a === b || edit(a, b) <= 1);
-  return { ok: false, almost, best: best.x, why: uniq(why).slice(0, 3), diff: P, kinds: uniq(kinds) };
+  return { ok: false, almost, best: best.x, why: uniq(why).slice(0, 3), diff: P0, kinds: uniq(kinds) };
 }
 function diffHTML(P) {
   if (!P) return "";
