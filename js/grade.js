@@ -4,7 +4,19 @@ const rawToks = s => toks(s).map(lc);
 // 줄인 말을 풀어서 비교: I'm = I am
 const expand = ts => ts.flatMap(t => (CONTR[t] ? CONTR[t].split(" ") : [t]));
 const canon = s => expand(rawToks(s)).join(" ");
-const same = (a, b) => canon(a) === canon(b);
+// 숫자(2 = two), ok, 낱말 뒤의 's(My name's)는 정답의 모양에 맞춰서 비교
+const SAME = { ok: "okay", sixty: "60", 60: "sixty" }; "zero one two three four five six seven eight nine ten".split(" ").forEach((w, i) => { SAME[w] = String(i); SAME[i] = w; });
+const fit = (A, B) => A.flatMap(t => (B.includes(t) ? [t] : SAME[t] && B.includes(SAME[t]) ? [SAME[t]] : /^[a-z]+'s$/.test(t) && B.includes("is") && B.includes(t.slice(0, -2)) ? [t.slice(0, -2), "is"] : [t]));
+const same = (a, b) => { const E = expand(rawToks(a)); return fit(expand(rawToks(b)), E).join(" ") === E.join(" "); }; // a: 정답, b: 쓴 답
+// 붙여 쓴 말 떼기: iam → i am. 철자가 하나 틀렸어도 알아봄 (thsis → this is)
+function unglue(A, B, cut) {
+  return A.flatMap(t => {
+    if (t.length < 2 || B.includes(t) || isWord(t)) return [t];
+    for (const n of [3, 2]) for (let i = 0; i + n <= B.length; i++) if (B.slice(i, i + n).join("") === t) { cut.push(B.slice(i, i + n)); return B.slice(i, i + n); }
+    if (t.length >= 5) for (let i = 0; i + 2 <= B.length; i++) { const [p, r] = B.slice(i, i + 2); if (p.length > 1 && r.length > 1) for (let c = 1; c < t.length; c++) if (edit(t.slice(0, c), p) + edit(t.slice(c), r) <= 1) { cut.push([p, r]); return [t.slice(0, c), t.slice(c)]; } }
+    return [t];
+  });
+}
 function edit(a, b) { // 글자 몇 개가 다른지 (이웃 글자 바뀜은 1개로)
   const n = a.length, m = b.length, D = Array.from({ length: n + 1 }, (_, i) => [i, ...Array(m).fill(0)]);
   for (let j = 0; j <= m; j++) D[0][j] = j;
@@ -34,7 +46,8 @@ const BE = new Set(["am", "is", "are"]), ART = new Set(["a", "an", "the"]);
 const koOf = t => { const g = gloss(t); return g ? g.ko : ""; };
 const show = t => (t === "i" ? "I" : NAMES[t] && t !== "mr" ? t[0].toUpperCase() + t.slice(1) : t === "mr" ? "Mr." : t === "english" || t === "korean" ? t[0].toUpperCase() + t.slice(1) : t);
 const q = t => `<b class="en">${esc(show(t))}</b>`;
-const readOf = t => { const a = analyze(t); if (!a) return t; const e = LEX.get(a.base); return e && a.kind === "base" ? e.read : t; };
+const READ = { mr: "미스터", han: "한", "don't": "돈트", "doesn't": "더즌트", "isn't": "이즌트", "aren't": "안트", "-s": "에스", "you are": "유 아", "are you": "아 유", has: "해즈", goes: "고우즈" };
+const readOf = t => { if (READ[lc(t)]) return READ[lc(t)]; const a = analyze(t); if (!a) return t; if (a.kind === "name") return NAMES[a.base].replace(/ \(.*/, ""); const e = LEX.get(a.base); return e && a.kind === "base" ? e.read : t; };
 const J = (t, k) => q(t) + josa(t, k, readOf(t));
 
 function subjectHint(B) { // 정답 문장의 주인공을 보고 am, is, are 이유 말하기
@@ -73,49 +86,61 @@ const KIND = {
   blank: ["모르겠음", "모르는 건 틀린 게 아니야. 며칠 뒤에 다시 물어볼게."],
 };
 const FORM_WHY = {
-  s3: (a, b) => `he, she, it처럼 한 명(하나)이 주인공이면 동사에 -s가 붙어: ${q(b)}`,
-  "s3-": (a, b) => `여기서는 동사에 -s를 붙이지 않아: ${q(b)}`,
+  s3: (a, b) => (b === "has" ? (a === "haves" ? `${q("have")}는 haves가 아니라 ${q("has")}로 모양이 바뀌어.` : `주인공이 한 명(하나)이라 ${q("have")}가 ${q("has")}로 바뀌어.`) : b === a.replace(/s$/, "") + "es" ? `${q(b.slice(0, -2))}에는 -s가 아니라 -es를 붙여: ${q(b)}` : `he, she, it처럼 한 명(하나)이 주인공이면 동사에 -s가 붙어: ${q(b)}`),
+  "s3-": (a, b, B) => (B.includes("does") ? `-s는 ${q("does")}가 이미 가져갔어. 그래서 뒤의 동사는 원래 모양 ${q(b)}야.` : `주인공이 I, you이거나 여럿이면 동사에 -s를 안 붙여: ${q(b)}`),
   pl: (a, b) => `여러 개(여러 명)니까 끝에 -s가 필요해: ${q(b)}`,
   "pl-": (a, b) => `하나니까 -s 없이 ${q(b)}`,
 };
 // 결과: { ok, almost, html(이유), best(가까운 정답), diff }
 // ' 를 빼먹은 줄인 말은 맞게 보고 한마디만 해 줌
+const DO = new Set(["do", "does"]);
+const doHint = (b, B) => { const x = B.includes("not") ? (b === "does" ? "doesn't" : "don't") : b; return b === "does" ? `주인공이 한 명(하나)이라 ${J(x, "을")} 써.` : `주인공이 I, you이거나 여럿이면 ${J(x, "을")} 써.`; };
+// 있는 낱말이기도 해서, 정답에 it is가 있을 때만 줄인 말로 봄
+const NOAP2 = { its: ["it's", "it is"], were: ["we're", "we are"] };
 const NOAP = { im: "i'm", youre: "you're", hes: "he's", shes: "she's", theyre: "they're", isnt: "isn't", arent: "aren't", dont: "don't", doesnt: "doesn't", didnt: "didn't", wasnt: "wasn't", werent: "weren't", whats: "what's", whos: "who's", wheres: "where's", cant: "can't" };
 function gradeText(ans, acc) {
-  let apo = null; ans = String(ans).replace(/[A-Za-z]+(?:['’][A-Za-z]+)?/g, t => (NOAP[lc(t)] ? (apo = NOAP[lc(t)]) : t));
-  const r = gradeRaw(ans, acc); if (apo) r.apo = apo; return r;
+  let apo = null; ans = String(ans).replace(/[A-Za-z]+(?:['’][A-Za-z]+)?/g, t => {
+    const k = lc(t).replace(/^(is|are|do|does|did|was|were)['’]nt$/, "$1nt"), m = NOAP2[k];
+    if (m && acc.some(x => ` ${canon(x)} `.includes(` ${m[1]} `)) && !acc.some(x => rawToks(x).includes(k))) return (apo = m[0]);
+    return NOAP[k] ? (apo = NOAP[k]) : t;
+  });
+  const r = gradeRaw(ans, acc); if (apo) { r.apo = apo; if (!r.ok && !(apo === "don't" && r.why.some(w => w.includes("doesn")))) r.why = [...r.why, `작은따옴표는 여기에 찍어: ${q(apo)}`]; } return r;
 }
 function gradeRaw(ans, acc) {
   const A = rawToks(ans);
   if (!A.length) return { ok: false, empty: true, best: acc[0], why: [], diff: null };
   const hit = acc.find(x => same(x, ans)); if (hit) return { ok: true, best: hit, why: [], diff: null };
   // 줄인 말은 풀어서 비교하되, 정답과 똑같이 줄인 건 그대로 둠
-  const cand = acc.map(x => ({ x, B: expand(rawToks(x)) })), EA = expand(A);
-  const best = cand.map(c => Object.assign(c, align(EA, c.B))).sort((p, r) => p.cost - r.cost)[0], B = best.B;
+  const cand = acc.map(x => { const B = expand(rawToks(x)), cut = []; return { x, B, cut, E: unglue(fit(expand(A), B), B, cut) }; });
+  const best = cand.map(c => Object.assign(c, align(c.E, c.B))).sort((p, r) => p.cost - r.cost)[0], B = best.B, EA = best.E;
   const sp = acc.find(x => glue(x) === glue(ans)); // 글자는 다 맞고 띄어쓰기만 다름
   if (sp) return { ok: false, almost: true, best: sp, why: ["글자는 다 맞았어. 단어 사이를 띄어 쓰면 돼."], diff: null, kinds: ["space"], space: true };
   const why = [], kinds = [], P = best.pairs; let typos = 0, other = 0;
+  for (const c of best.cut) { kinds.push("space"); why.push(`${c.map(q).join(" ")} 사이를 띄어 써.`); }
   if (EA.length === B.length && EA.slice().sort().join() === B.slice().sort().join()) {
     let i = 0; while (EA[i] === B[i]) i++;
     why.push(`단어는 다 맞았는데 순서가 달라. ${i ? `${q(B[i - 1])} 다음에는 ` : "맨 앞에는 "}${J(B[i], "이")} 와야 해.`);
-    return { ok: false, best: best.x, why, diff: P, order: true, kinds: ["order"] };
+    return { ok: false, best: best.x, why, diff: P, order: true, kinds: ["order", ...kinds] };
   }
   const missing = P.filter(p => !p[0]).map(p => p[1]), extra = P.filter(p => !p[1]).map(p => p[0]);
   for (const [a, b] of P) {
     if (a === b) continue;
     if (a && b) {
       if (typoOf(a, b)) { typos++; kinds.push("spell"); why.push(`철자가 달라: ${q(a)} → ${q(b)}. ${spellWhy(a, b)}`.trim()); continue; }
-      other++; kinds.push((BE.has(a) && BE.has(b)) || (ART.has(a) && ART.has(b)) ? "pair" : baseOf(a) === baseOf(b) ? "form" : "word");
+      other++; kinds.push((BE.has(a) && BE.has(b)) || (ART.has(a) && ART.has(b)) || ((BE.has(a) || DO.has(a)) && (BE.has(b) || DO.has(b))) ? "pair" : baseOf(a) === baseOf(b) ? "form" : "word");
       if (BE.has(a) && BE.has(b)) why.push(subjectHint(B));
+      else if (DO.has(a) && DO.has(b)) why.push(doHint(b, B));
+      else if (BE.has(a) && DO.has(b)) { const v = B.find(t => !DO.has(t) && !BE.has(t) && LEX.get(baseOf(t))?.pos === "동"); why.push(`${v ? `${J(v, "이")} 동사라서` : "다른 동사가 있어서"} ${J(a, "이")} 아니라 ${J(b, "을")} 써.`); }
+      else if (DO.has(a) && BE.has(b)) why.push(`'~이다, ~에 있다'라는 문장에는 다른 동사가 없어. 그래서 ${J(a, "이")} 아니라 ${J(b, "을")} 써.`);
       else if (ART.has(a) && ART.has(b)) {
         if (b === "an") why.push(`뒤 단어의 첫소리가 '아, 에, 이, 오, 우' 같은 모음이라 ${q("an")}이야.`);
         else if (a === "an" && b === "a") why.push(`뒤 단어의 첫소리가 모음이 아니라서 ${q("a")}야.`);
         else if (b === "the") why.push(`'그 ~'처럼 어떤 건지 정해진 거라 ${q("the")}를 써.`);
-        else why.push(`처음 말하는 '하나'라서 ${q(b)}를 써.`);
+        else why.push(`'그 ~'라고 콕 집은 게 아니라 그냥 '하나'라서 ${J(b, "을")} 써.`);
       }
       else if (baseOf(a) === baseOf(b)) {
         const fa = analyze(a).kind, fb = analyze(b).kind;
-        why.push(FORM_WHY[fb] ? FORM_WHY[fb](a, b) : FORM_WHY[fa + "-"] ? FORM_WHY[fa + "-"](a, b) : `모양이 달라: ${q(a)} → ${q(b)}`);
+        why.push(FORM_WHY[fb] ? FORM_WHY[fb](a, b, B) : FORM_WHY[fa + "-"] ? FORM_WHY[fa + "-"](a, b, B) : `모양이 달라: ${q(a)} → ${q(b)}`);
       }
       else { const ka = koOf(a), kb = koOf(b); why.push(ka && kb ? `${J(a, "은")} '${esc(ka)}'${josa(ka, "이야")}. 여기는 '${esc(kb)}' ${q(b)} 자리야.` : `${q(a)} 자리에는 ${q(b)}${kb ? `(${esc(kb)})` : ""}${josa(b, "이", readOf(b))} 들어가야 해.`); }
     } else other++;
@@ -126,7 +151,7 @@ function gradeRaw(ans, acc) {
     if (BE.has(m) && extra.some(e => BE.has(e))) { kinds.push("pair"); why.push(subjectHint(B)); extra.splice(extra.findIndex(e => BE.has(e)), 1); }
     else if (BE.has(m)) why.push(`${q(m)}${josa(m, "이", readOf(m))} 빠졌어. '~이다, ~에 있다'를 맡는 말이라 꼭 있어야 해.`);
     else if (m === "a" || m === "an") why.push(`'하나'라는 표시 ${q(m)}${josa(m, "이", m === "a" ? "어" : "언")} 빠졌어.`);
-    else if (m === "the") why.push(`정해진 '그 ~'를 말하는 ${q("the")}가 빠졌어.`);
+    else if (m === "the") why.push(`듣는 사람도 어느 것인지 아는 말이라 붙이는 ${q("the")}가 빠졌어.`);
     else if (m === "do" || m === "does") why.push(`${q(m)}${josa(m, "이", readOf(m))} 빠졌어. 동사로 묻거나 '안 ~해'라고 할 때 필요해.`);
     else why.push(`${q(m)}${koOf(m) ? `(${esc(koOf(m))})` : ""}${josa(m, "이", readOf(m))} 빠졌어.`);
   }
@@ -136,12 +161,12 @@ function gradeRaw(ans, acc) {
     else why.push(`${J(e, "은")} 빼야 해.`);
   }
   // 글자 하나 실수뿐이면 '거의 맞음'
-  const almost = !other && !missing.length && !extra.length && typos === 1 && P.every(([a, b]) => a === b || edit(a, b) <= 1);
+  const almost = !other && !missing.length && !extra.length && typos + best.cut.length === 1 && P.every(([a, b]) => a === b || edit(a, b) <= 1);
   return { ok: false, almost, best: best.x, why: uniq(why).slice(0, 3), diff: P, kinds: uniq(kinds) };
 }
 function diffHTML(P) {
   if (!P) return "";
   const a = P.filter(p => p[0]).map(([x, y]) => (x === y ? esc(show(x)) : `<s>${esc(show(x))}</s>`)).join(" ");
-  const b = P.filter(p => p[1]).map(([x, y]) => (x === y ? esc(show(y)) : `<u>${esc(show(y))}</u>`)).join(" ");
+  const b = P.filter(p => p[1]).map(([x, y], i) => { const t = i ? show(y) : cap(show(y)); return x === y ? esc(t) : `<u>${esc(t)}</u>`; }).join(" ");
   return `<dl class="diff"><dt>내 답</dt><dd class="en">${a || "(빈칸)"}</dd><dt>정답</dt><dd class="en">${b}</dd></dl>`;
 }

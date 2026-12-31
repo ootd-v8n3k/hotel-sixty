@@ -21,7 +21,7 @@ H.syllabus = [
 // am, is, are 고르기: be("You", "are") → [보기 셋, 정답 번호]
 const be = (s, ans, many) => [[
   ["am", ans === "am" ? "I 뒤에는 언제나 am이야." : `am은 I하고만 써. 여기 주인공은 ${s}야.`],
-  ["is", ans === "is" ? `${s}처럼 나도 너도 아닌 한 명(하나)에는 is를 써.` : s === "I" ? "is는 나와 너를 뺀 한 명에 써. I 뒤에는 am이야." : s === "You" ? "is는 나와 너를 뺀 한 명에 써. You 뒤에는 are야." : `is는 하나일 때 써. ${s}, 여럿이잖아.`],
-  ["are", ans === "are" ? (s === "You" || s === "you" ? "You 뒤에는 are야. 상대가 한 명이어도 are를 써." : `${s}, 여럿이라서 are야.`) : "are는 you나 여러 명(여러 개)일 때 써."],
+  ["is", ans === "is" ? `${s}처럼 나도 너도 아닌 한 명(하나)에는 is를 써.` : s === "I" ? "is는 나와 너를 뺀 한 명에 써. I 뒤에는 am이야." : lc(s) === "you" ? "is는 나와 너를 뺀 한 명에 써. You 뒤에는 are야." : `is는 하나일 때 써. ${s}, 여럿이잖아.`],
+  ["are", ans === "are" ? (lc(s) === "you" ? "You 뒤에는 are야. 상대가 한 명이어도 are를 써." : `${s}, 여럿이라서 are야.`) : "are는 you나 여러 명(여러 개)일 때 써."],
 ], { am: 0, is: 1, are: 2 }[ans]];
 const Be = (s, ans) => { const [o, a] = be(s, ans); return [o.map(([t, w]) => [t[0].toUpperCase() + t.slice(1), w]), a]; };

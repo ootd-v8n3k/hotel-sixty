@@ -44,7 +44,7 @@ const EST = { intro: 1, words: L => Math.round(L.words.length * 1.1), rule: 11, 
 const revRow = (p = reviewPlan()) => (p.due ? [["복습", `잊을 때가 된 ${p.done}개${p.left ? ` (남은 ${p.left}개는 다음에)` : ""}`, p.min]] : []);
 function planRows(L) {
   const r = revRow();
-  r.push(["단어", `새 단어 ${L.words.length}개. 아는 건 건너뜀`, EST.words(L)], ["규칙", L.rule.name, EST.rule], ["적용", "배운 규칙으로 문장 만들기", EST.apply], ["듣기", "듣고 고르고 받아쓰기", EST.listen], ["이야기", L.story.t, EST.story], ["시험", "처음 보는 문장 13문제", EST.test]);
+  r.push(["단어", `새 단어 ${L.words.length}개. 아는 건 건너뜀`, EST.words(L)], ["규칙", L.rule.name, EST.rule], ["적용", "배운 규칙으로 문장 만들기", EST.apply], ["듣기", "듣고 고르고 받아쓰기", EST.listen], ["이야기", L.story.t, EST.story], ["시험", "단어 4개와 처음 보는 문장 9개", EST.test]);
   return r;
 }
 const rowsHTML = r => `<ol class="plan">${r.map(a => `<li><b>${a[0]}</b><span>${esc(a[1])}</span><i>${a[2]}분</i></li>`).join("")}</ol>`;
@@ -89,7 +89,7 @@ function homeHTML() {
   } else if (!nx) {
     p = `<h1>준비된 방에 모두 불을 켰어</h1><p class="lead">다음 방이 열릴 때까지 복습과 섞어 풀기로 이어 가자.</p><div class="more">${due ? `<button class="btn main" data-act="start" data-k="review">복습 ${due}개</button>` : ""}<button class="btn${due ? "" : " main"}" data-act="start" data-k="mix">섞어 풀기 10문제</button></div>`;
   } else if (nx.k === "W") {
-    const W = H.weeks[nx.id]; p = `<h1>주간 시험 ${W.id}</h1><p class="lead">${W.lessons[0]}호부터 ${W.lessons[4]}호까지 섞어서 풀어. 토익과 같은 모양의 듣기, 빈칸, 읽기 문제도 처음으로 만나.</p>${rowsHTML([...revRow(rp), ["문장", "섞어서 10문제", 8], ["듣기", "대답 고르기", 4], ["읽기", "빈칸과 짧은 글", 8]])}<button class="btn main xl" data-act="start" data-k="week" data-id="${W.id}">시험 시작</button>`;
+    const W = H.weeks[nx.id]; p = `<h1>주간 시험 ${W.id}</h1><p class="lead">${W.lessons[0]}호부터 ${W.lessons[4]}호까지 섞어서 풀어. 토익과 같은 모양의 듣기, 빈칸, 읽기 문제도 ${W.id === 1 ? "처음으로 만나" : "나와"}.</p>${rowsHTML([...revRow(rp), ["문장", "섞어서 10문제", 8], ["듣기", "대답 고르기", 4], ["읽기", "빈칸과 짧은 글", 8]])}<button class="btn main xl" data-act="start" data-k="week" data-id="${W.id}">시험 시작</button>`;
   } else {
     const L = H.lessons[nx.id], first = !Object.keys(S.done).length;
     p = `<p class="room">${L.id}호</p><h1>${esc(L.t)}</h1><p class="lead">${esc(L.can)}${first ? " 끝까지 하면 첫 번째 창문에 불이 켜져." : ""}</p>${rowsHTML(planRows(L))}<button class="btn main xl" data-act="start" data-k="lesson" data-id="${L.id}">${first ? "첫 방 시작하기" : "오늘 수업 시작"} <small>${totMin(planRows(L))}분쯤</small></button><button class="link" data-act="start" data-k="skip" data-id="${L.id}">이미 아는 내용이면 시험부터 보기</button>`;
@@ -104,11 +104,12 @@ function endHTML() {
   if (fin.kind === "lesson" || fin.kind === "skip") {
     const cl = L.story.lines.filter(a => a[1]).slice(-1)[0], N = H.lessons[L.id + 1];
     h = `<h1>${L.id}호에 불이 켜졌어</h1><p class="lead">이제 ${esc(L.can)}</p><dl class="stat"><div><dt>시험</dt><dd>${Math.round(fin.rate * 100)}점</dd></div><div><dt>오늘 단어</dt><dd>${fin.words}개</dd></div><div><dt>연속 정답</dt><dd>${fin.best}개</dd></div><div><dt>오늘 공부</dt><dd>${min}분</dd></div></dl>
-      ${fin.top ? `<p class="body">오늘 가장 많이 놓친 건 <b>${KIND[fin.top][0]}</b>. ${KIND[fin.top][1]} <a href="#notes">막힌 곳 보기</a></p>` : ""}${fin.weak ? `<p class="body">이 규칙은 내일부터 복습에 더 자주 나와. 며칠 띄워 다시 보면 훨씬 쉬워져.</p>` : ""}${N ? `<div class="scene"><p class="en line">“${esc(cl[1])}”</p><p class="nar">다음 이야기, ${esc(N.story.t)}</p></div>` : ""}${offerHTML()}
-      <div class="more">${ex === "next" ? goBtn(nx, 1) : ex ? mixBtn(1) : ""}<a class="btn${ex ? "" : " main"}" href="#">${ex ? "오늘은 여기까지" : "호텔로 돌아가기"}</a></div>`;
+      ${fin.top ? `<p class="body">오늘 가장 많이 놓친 건 <b>${KIND[fin.top][0]}</b>. ${KIND[fin.top][1]} <a href="#notes">막힌 곳 보기</a></p>` : ""}${fin.weak ? `<p class="body">이 규칙은 내일부터 복습에 더 자주 나와. 며칠 띄워 다시 보면 훨씬 쉬워져.</p>` : ""}${N ? `<div class="scene"><p class="en line">“${esc(cl[1])}”</p><p class="nar">다음 이야기, ${esc(N.story.t)}</p></div>` : ""}
+      <div class="more">${ex === "next" ? goBtn(nx, 1) : ex ? mixBtn(1) : ""}<a class="btn${ex ? "" : " main"}" href="#">${ex ? "오늘은 여기까지" : "호텔로 돌아가기"}</a></div>${offerHTML()}`;
   } else if (fin.kind === "week") {
     const P = fin.part, all = Object.values(P).reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]);
-    h = `<h1>${fin.W}층을 마쳤어</h1><p class="score"><b>${all[0]}</b> / ${all[1]}</p><ul class="bars">${Object.keys(P).map(k => `<li><span>${k}</span><i style="--p:${Math.round(P[k][0] / P[k][1] * 100)}%"></i><b>${P[k][0]}/${P[k][1]}</b></li>`).join("")}</ul>${fin.weak.length ? `<p class="body">약한 곳은 ${fin.weak.map(i => `${i}호 '${esc(H.lessons[i].t)}'`).join(", ")}. 내일 복습에 먼저 넣어 뒀어.</p>` : `<p class="body">크게 약한 곳이 없어. 다음 층으로 가도 돼.</p>`}<div class="more"><a class="btn main" href="#">호텔로 돌아가기</a></div>`;
+    const need = Math.ceil(all[1] * WEEK_PASS), good = all[0] >= need;
+    h = `<h1>${good ? `통과. ${fin.W}층을 마쳤어` : `${fin.W}층은 아직 합격선 아래야`}</h1><p class="score"><b>${all[0]}</b> / ${all[1]} <span>합격선 ${need}개</span></p><ul class="bars">${Object.keys(P).map(k => `<li><span>${k}</span><i style="--p:${Math.round(P[k][0] / P[k][1] * 100)}%"></i><b>${P[k][0]}/${P[k][1]}</b></li>`).join("")}</ul>${fin.weak.length ? `<p class="body">약한 곳은 ${fin.weak.map(i => `${i}호 '${esc(H.lessons[i].t)}'`).join(", ")}. 내일 복습에 먼저 넣어 뒀어.</p>` : `<p class="body">크게 약한 규칙은 없어.</p>`}<div class="more">${fin.miss ? `<button class="btn${good ? "" : " main"}" data-act="start" data-k="fix" data-id="${fin.W}">틀린 ${fin.miss}개만 다시 풀기</button>` : ""}<a class="btn${good || !fin.miss ? " main" : ""}" href="#">호텔로 돌아가기</a></div>`;
   } else h = `<h1>${{ review: "복습을 마쳤어", fix: "막힌 곳을 다시 풀었어", mix: "섞어 풀기를 마쳤어" }[fin.kind]}</h1><p class="score"><b>${fin.ok}</b> / ${fin.n}</p><p class="lead">${fin.kind === "fix" ? `맞힌 건 다른 날 한 번 더 맞히면 목록에서 사라져. ${S.log.length ? `아직 ${S.log.length}개 남아 있어.` : "이제 막힌 곳이 없어."}` : `오늘 ${min}분 공부했어.`}</p><div class="more">${fin.kind === "review" && nx && nx.k === "L" ? `<button class="btn main" data-act="start" data-k="lesson" data-id="${nx.id}">${nx.id}호로 가기</button>` : ""}<a class="btn" href="#">호텔로 돌아가기</a></div>`;
   const turn = (fin.kind === "lesson" || fin.kind === "skip") && fin.first;
   return `<div class="home end"><div class="scenery">${hotelSVG({ hold: turn ? fin.L : 0 })}</div><div class="side"><section class="today">${h}</section></div><footer class="ground">${weekStrip()}</footer></div>`;
@@ -131,8 +132,8 @@ const storyHTML = id => { const L = H.lessons[id]; if (!L || !S.done[id]) return
 function roomHTML(id) {
   const L = H.lessons[id], d = S.done[id], nx = nextItem();
   if (!L) return page(`${id}호`, `<p class="body">${H.syllabus[id - 1] ? `'${esc(H.syllabus[id - 1])}'${josa(H.syllabus[id - 1], "을")} 배울 방이야. ` : ""}아직 수업을 준비하고 있어.</p>`);
-  const R = L.rule, is = nx && nx.k === "L" && nx.id === id;
-  if (!d) return page(`${id}호. ${esc(L.t)}`, `<p class="body">${esc(L.can)}</p>${is ? `${rowsHTML(planRows(L))}<div class="more"><button class="btn main" data-act="start" data-k="lesson" data-id="${id}">수업 시작</button><button class="btn" data-act="start" data-k="skip" data-id="${id}">시험부터 보기</button></div>` : `<p class="body">앞방을 먼저 마치면 열려. 지금 차례는 ${nx.k === "L" ? `${nx.id}호` : `주간 시험 ${nx.id}`}야.</p>`}`);
+  const R = L.rule, is = nx && nx.k === "L" && nx.id === id, on = [S.sess, S.hold].some(o => sameSess(o, "lesson", id));
+  if (!d) return page(`${id}호. ${esc(L.t)}`, `<p class="body">${esc(L.can)}</p>${is && on ? `<div class="more"><button class="btn main" data-act="start" data-k="lesson" data-id="${id}">이어서 하기</button></div>` : is ? `${rowsHTML(planRows(L))}<div class="more"><button class="btn main" data-act="start" data-k="lesson" data-id="${id}">수업 시작</button><button class="btn" data-act="start" data-k="skip" data-id="${id}">시험부터 보기</button></div>` : `<p class="body">앞방을 먼저 마치면 열려. 지금 차례는 ${nx.k === "L" ? `${nx.id}호` : `주간 시험 ${nx.id}`}야.</p>`}`);
   return page(`${id}호. ${esc(L.t)}`, `<ul class="sum">${R.sum.map(s => `<li>${enMix(s)}</li>`).join("")}</ul>
     ${pairCard(L)}${R.steps.map((s, i) => `<section class="sec"><h2>${esc(s.h)}</h2>${ruleBody(L, i)}</section>`).join("")}
     <section class="sec"><h2>여기서 많이 헷갈려</h2><div class="excs">${R.exc.map(e => `<section><h3>${enMix(e[0])}</h3><p class="body">${enMix(e[1])}</p><div class="ex">${sndBtn(e[2])}<p class="en line">${enW(e[2])}</p></div></section>`).join("")}</div></section>
@@ -151,16 +152,16 @@ ${H.stages.map((s, i) => `<li class="${i === 0 ? "now" : ""}"><span class="mw">$
 const setHTML = () => page("설정", `<section class="sec"><h2>소리</h2><label class="ck"><input type="checkbox" data-set="auto" ${S.set.auto ? "checked" : ""}> 단어와 정답 문장을 자동으로 들려주기</label></section>
   <section class="sec"><h2>글자 크기</h2><div class="seg">${[[1, "보통"], [1.15, "크게"], [1.3, "아주 크게"]].map(([k, t]) => `<button class="btn${S.set.fs === k ? " main" : ""}" data-act="fs" data-n="${k}">${t}</button>`).join("")}</div></section>
   <section class="sec"><h2>공부량</h2><p class="body">지금은 <b>${pace().name}</b> 공부량이야. ${pace().what}.</p><div class="seg">${[["auto", "자동"], ["vac", "방학"], ["term", "학기"]].map(([k, t]) => `<button class="btn${S.set.pace === k ? " main" : ""}" data-act="pace" data-n="${k}">${t}</button>`).join("")}</div><p class="body">자동으로 두면 12월 22일부터 2월까지와 6월 22일부터 8월까지를 방학으로 봐. 방학에 더 하는 몫이 시험 기간에 쉬는 몫을 채워 줘.</p>
-    <h3>시험 기간</h3>${inExam(today()) ? `<p class="body">${fmtDay(S.set.exam[1])}까지 새 방을 쉬고 복습만 해. 그다음 날 저절로 돌아와.</p><div class="seg"><button class="btn main" data-act="exam" data-n="0">시험이 끝났어</button></div>` : `<p class="body">시작하면 새 방을 쉬고, 잊을 때가 된 것만 하루 10분씩 일주일에 3일 복습해. 기간이 끝나면 저절로 원래대로 돌아와.</p><div class="seg">${[1, 2, 3].map(n => `<button class="btn" data-act="exam" data-n="${n}">오늘부터 ${n}주</button>`).join("")}</div>`}</section>
+    <h3>시험 기간</h3>${inExam(today()) ? `<p class="body">${fmtDay(S.set.exam[1])}까지 새 방을 쉬고 복습만 해. 그다음 날 저절로 돌아와.</p><div class="seg"><button class="btn main" data-act="exam" data-n="0">시험이 끝났어</button></div>` : `<p class="body">시작하면 새 방을 쉬고, 잊을 때가 된 것만 하루 10분씩 일주일에 3일 복습해. 기간이 끝나면 저절로 원래대로 돌아와.</p>${S.set.exam && S.set.exam[0] > today() ? `<p class="body"><b>${fmtDay(S.set.exam[0])}부터 ${fmtDay(S.set.exam[1])}까지</b>로 정해 뒀어. 그날이 되면 저절로 바뀌어.</p><div class="seg"><button class="btn" data-act="exoff">정한 기간 지우기</button></div>` : `<div class="seg">${[1, 2, 3].map(n => `<button class="btn" data-act="exam" data-n="${n}">오늘부터 ${n}주</button>`).join("")}</div><div class="seg dates"><label>시작 <input type="date" id="ex0" min="${today()}"></label><label>끝 <input type="date" id="ex1" min="${today()}"></label><button class="btn" data-act="exset">이 날짜로 정하기</button></div><p class="msg" id="exmsg"></p>`}`}</section>
   <section class="sec"><h2>백업</h2><p class="body">기록은 이 컴퓨터의 이 브라우저에만 저장돼. 인터넷 사용 기록을 지우거나 컴퓨터를 바꾸면 사라지니까 가끔 파일로 받아 둬.${S.backupAt ? ` 마지막 백업은 ${fmtDay(S.backupAt)}이야.` : ""}</p><div class="more"><button class="btn main" data-act="export">백업 파일 받기</button><label class="btn">백업 파일 불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div><p class="msg" id="smsg"></p></section>
   <section class="sec"><h2>키보드</h2><p class="body">보기 고르기는 숫자 키, 확인과 다음은 Enter, 다시 듣기는 Space(글을 쓰는 중에는 Shift+Space), 맞혔는데 헷갈렸을 때는 H야. 한글 자판으로 쳐도 영어로 바꿔서 채점해.</p></section>
   <section class="sec"><h2>이 앱이 공부시키는 방식</h2><p class="body">왜 며칠 뒤에 다시 묻는지, 왜 섞어서 푸는지 연구 결과와 함께 적어 뒀어. <a href="#why">왜 이렇게 공부하나</a></p></section>
-  <section class="sec"><h2>처음부터 다시</h2><p class="body">모든 기록을 지우고 1호부터 시작해. 되돌릴 수 없으니 먼저 백업 파일을 받아 둬. 정말 지우려면 아래 칸에 '처음부터'라고 쓰고 단추를 눌러.</p><div class="more"><input id="rz" class="find" aria-label="확인 문구"><button class="btn" data-act="reset">기록 지우기</button></div></section>`);
+  <section class="sec"><h2>처음부터 다시</h2><p class="body">모든 기록을 지우고 1호부터 시작해. 되돌릴 수 없으니 먼저 백업 파일을 받아 둬. 정말 지우려면 아래 칸에 '처음부터'라고 쓰고 단추를 눌러.</p><div class="more"><input id="rz" class="find" aria-label="확인 문구"><button class="btn" data-act="reset">기록 지우기</button></div><p class="msg" id="rzmsg"></p></section>`);
 
 // ───────── 화면 바꾸기 ─────────
 function go(h) { if (location.hash.slice(1) === h) route(); else location.hash = h; }
 function route() {
-  stopSound(); hidePop(); const [p, a] = location.hash.slice(1).split("/"); document.body.className = "v-" + (p || "home"); $("#app").style.setProperty("--z", S.set.fs || 1);
+  stopSound(); hidePop(); const [p, a] = location.hash.slice(1).split("/"); document.body.className = "v-" + (p || "home"); document.body.style.setProperty("--z", S.set.fs || 1);
   if (p === "study") { ss = S.sess; return ss ? renderStudy() : go(""); }
   let h = p === "end" ? endHTML() : p === "words" ? wordsHTML() : p === "stories" ? storiesHTML() : p === "story" ? storyHTML(+a) : p === "room" && +a >= 1 && +a <= ROOMS ? roomHTML(+a) : p === "map" ? mapHTML() : p === "set" ? setHTML() : p === "notes" ? notesHTML() : p === "trait" ? traitHTML() : p === "diary" ? diaryHTML(+a) : p === "why" ? whyHTML() : null;
   if (p && h === null) return go("");
@@ -172,7 +173,7 @@ function route() {
 function hidePop() { const p = $("#pop"); if (p) p.hidden = true; }
 function showPop(el) {
   const g = gloss(el.dataset.w); if (!g) return; const p = $("#pop"); p.innerHTML = `<b class="en">${esc(g.w)}</b> ${g.read ? `<i>${esc(g.read)}</i>` : ""}<p>${esc(g.ko)}</p>${g.form ? `<p class="fm">${enMix(g.form)}</p>` : ""}${LEX.get(g.base) ? `<p class="px"><span class="en">${esc(LEX.get(g.base).ex)}</span><br>${esc(LEX.get(g.base).exko)}</p>` : ""}`; p.hidden = false;
-  const r = el.getBoundingClientRect(), w = p.offsetWidth; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px"; p.style.top = (r.bottom + p.offsetHeight + 12 > innerHeight ? r.top - p.offsetHeight - 8 : r.bottom + 8) + "px";
+  const r = el.getBoundingClientRect(), { width: w, height: h } = p.getBoundingClientRect(), z = S.set.fs || 1; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) / z + "px"; p.style.top = (r.bottom + h + 12 > innerHeight ? r.top - h - 8 : r.bottom + 8) / z + "px";
   say(wordForm(el.dataset.w)); if (g.base) { if (ss && LEX.get(g.base)?.L === ss.L) ss.soft[LEX.get(g.base).w] = 1; else bringForward("w:" + g.base); save(); }
 }
 
@@ -190,14 +191,14 @@ async function importFile(f) {
 // ───────── 누르기와 키보드 ─────────
 const ACT = {
   next: () => { if (ss && document.body.className === "v-study") next(); }, exit: () => go(""), resume: () => go("study"),
-  dropsess: () => { S.sess = ss = null; save(); route(); },
+  dropsess: () => { dropSess(); save(); route(); },
   start: b => startSess(b.dataset.k, +b.dataset.id || 0),
   order: submitOrder, hint: showHint, giveup: () => submitText("", true), slow: () => say(cur().play, { rate: 0.7 }), p2: () => playP2(cur()),
   playall: b => { const id = +b.dataset.id || cur().L, L = H.lessons[id], ix = L.story.lines.map((a, i) => i).filter(i => L.story.lines[i][1]); say(lines(L), { btn: b, pause: 500, onLine: n => { document.querySelectorAll(".sl.on").forEach(e => e.classList.remove("on")); if (n >= 0) { const e = $(`.sl[data-n="${ix[n]}"]`); if (e) { e.classList.add("on"); e.scrollIntoView({ block: "nearest", behavior: "smooth" }); } } } }); },
   allko: b => { const K = [...document.querySelectorAll(".sl .ko")], show1 = K.some(e => e.hidden); K.forEach(e => { e.hidden = !show1; }); b.textContent = show1 ? "뜻 숨기기" : "뜻 모두 보기"; },
   again: () => { if (ss && ss.t) { ss.again = 1; next(); } },
   unsure: b => { const x = cur(); if (!ss || !V.done || V.un) return; V.un = 1; noteMiss(x, ["unsure"], V.ans || ""); if (x.w) { if (wInfo(x.w).L === ss.L && step() !== "review") ss.soft[x.w] = 1; else bringForward(wKey(x.w)); } else if (x.L && x.L !== ss.L) bringForward(ruleKey(x.L)); save(); b.outerHTML = `<span class="sub">막힌 곳에 넣어 뒀어. 며칠 안에 다시 나와.</span>`; },
-  askme: b => { const x = cur(); if (!V.done || V.asked) return; V.asked = 1; S.ask.push({ at: today(), q: x.gap || x.ask, ko: x.koA || x.ko || "", en: x.en || x.acc[0], ans: V.ans || "" }); if (S.ask.length > 50) S.ask.shift(); save(); b.outerHTML = `<span class="sub">'막힌 곳' 아래에 적어 뒀어. Claude에게 붙여 넣으면 확인해 줘.</span>`; },
+  askme: b => { const x = cur(); if (!V.done || V.asked || !x.acc) return; V.asked = 1; S.ask.push({ at: today(), q: x.gap || x.ask, ko: x.koA || x.ko || "", en: x.en || x.acc[0], ans: V.ans || "" }); if (S.ask.length > 50) S.ask.shift(); save(); b.outerHTML = `<span class="sub">'막힌 곳' 아래에 적어 뒀어. Claude에게 붙여 넣으면 확인해 줘.</span>`; },
   copyasks: async () => { const t = $("#asks"); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand("copy"); } $("#smsg").textContent = "복사했어. Claude 대화창에 붙여 넣으면 돼."; },
   clearasks: () => { S.ask = []; save(); route(); },
   trait: b => { const k = b.dataset.n, box = b.closest(".pickbox"), was = tr(k); takeTrait(k); if (tr(k) === was) return; if (document.body.className === "v-trait") return route(); const t = TRAITS[k]; box.outerHTML = `<section class="pickbox"><h2>${t.n} ${tr(k)}단계를 얻었어</h2><p>${t.d(tr(k))}.${k === "diary" ? ` <a href="#diary/${tr(k)}">바로 읽기</a>` : ""}${S.picks ? ` <a href="#trait">하나 더 고를 수 있어</a>` : ""}</p></section>`; if (k === "lamp") { const g = $(".hotel"); if (g) g.outerHTML = hotelSVG(); } },
@@ -210,7 +211,10 @@ const ACT = {
   exam: b => { const n = +b.dataset.n; if (n) S.set.exam = [today(), addDays(today(), n * 7 - 1)]; else if (S.set.exam) S.set.exam[1] = addDays(today(), -1); noteWeek(); save(); route(); }, export: exportFile,
 
   "imp-ok": () => { S = normalize(importFile.o); ss = null; save(); go(""); },
-  reset: () => { if ($("#rz").value.trim() !== "처음부터") { $("#rz").focus(); return; } S = fresh(); ss = null; save(); go(""); },
+  // 시험 날짜를 미리 정해 둠
+  exset: () => { const a = $("#ex0").value, b = $("#ex1").value, m = $("#exmsg"); if (!a || !b || b < a) { m.textContent = "시작하는 날과 끝나는 날을 순서대로 골라 줘."; return; } if (b < today()) { m.textContent = "이미 지난 날짜야."; return; } if (between(a, b) > 34) { m.textContent = "한 번에 5주까지 정할 수 있어."; return; } S.set.exam = [a, b]; noteWeek(); save(); route(); },
+  exoff: () => { S.set.exam = null; noteWeek(); save(); route(); },
+  reset: () => { if ($("#rz").value.trim() !== "처음부터") { $("#rz").focus(); $("#rzmsg").textContent = "빈칸에 '처음부터'라고 똑같이 써야 지워져. 아직 아무것도 안 지웠어."; return; } S = fresh(); ss = null; save(); go(""); },
 };
 document.addEventListener("click", e => {
   const w = e.target.closest(".w"); if (w && (document.body.className !== "v-study" || V.done || !["choice", "type", "order"].includes(cur().k))) { e.stopPropagation(); return showPop(w); }
@@ -233,6 +237,7 @@ document.addEventListener("keydown", e => {
   touch(); if (e.key === "Escape") return hidePop();
   if (document.body.className !== "v-study" || !ss || e.ctrlKey || e.altKey || e.metaKey) return;
   const x = cur(), inp = e.target.id === "in";
+  if ((e.key === "Enter" || e.key === " ") && !V.done && document.activeElement?.matches?.(".opt, .tile")) { e.preventDefault(); if (!e.repeat) document.activeElement.click(); return; } // Tab으로 고른 보기
   if (e.key === "Enter") {
     if (inp && !V.done) { if (e.isComposing) { const v = V; setTimeout(() => { if (v === V && !V.done && Date.now() - (V.sub || 0) > 200) { V.sub = Date.now(); submitText($("#in").value); } }, 40); } return; } // 나머지는 form이 처리
     e.preventDefault(); if (e.repeat) return;

@@ -22,6 +22,7 @@ const PLUS = {
     toeic: { p: "토익 읽기의 첫 부분(파트 5)은 이렇게 생겼어. 빈칸에 들어갈 말을 넷 중에서 고르는 문제 30개야. 주인공에 맞는 모양을 고르는 문제도 여기에 나와.", q: "My hotel ___ new.", ko: "내 호텔은 새 거야.", o: [["is", "주인공 My hotel은 하나니까 is야."], ["am", "am은 I 뒤에만 와."], ["are", "are는 You나 여럿일 때 써."], ["a", "a는 '하나'라는 표시야. '~이다'를 대신할 수 없어."]] },
   },
   2: {
+    pic: { 0: "isare" },
     pair: { h: "is일까, are일까?", A: ["is", "한 명, 하나일 때"], B: ["are", "둘 이상일 때, 그리고 you일 때"], it: [
       ["My friend ___ a guest.", "내 친구는 손님이야.", 0, "friend에 -s가 없으니까 한 명이야."],
       ["My friends ___ guests.", "내 친구들은 손님이야.", 1, "friends는 여럿이야."],
@@ -54,13 +55,13 @@ const PLUS = {
     toeic: { p: "토익에서는 두 가지를 한꺼번에 물을 수 있어. not의 자리가 맞는지, 그리고 주인공에 맞는 모양인지. 하나씩 따로 확인하면 돼.", q: "This room ___ clean today.", ko: "이 방은 오늘 깨끗하지 않아.", o: [["is not", "방 하나니까 is, not은 그 바로 뒤야."], ["are not", "방 하나니까 are가 아니라 is야."], ["not is", "not은 is 앞이 아니라 바로 뒤에 와."], ["not", "is가 빠졌어. not 혼자서는 '~이 아니다'가 안 돼."]] },
   },
   4: {
-    pair: { h: "알려 주는 말일까, 묻는 말일까?", A: ["you are", "알려 줄 때. 주인공이 먼저"], B: ["are you", "물어볼 때. am, is, are가 먼저"], it: [
+    pair: { h: "알려 주는 말일까, 묻는 말일까?", A: ["you are", "주인공이 먼저 나와서 알려 줄 때"], B: ["are you", "am, is, are가 먼저 나와서 물어볼 때"], it: [
       ["___ very tired.", "너는 아주 피곤해.", 0, "알려 주는 말이니까 주인공 You가 먼저야."],
       ["___ a guest?", "너는 손님이니?", 1, "묻는 말이니까 Are가 먼저 나와."],
       ["___ happy today?", "너는 오늘 행복해?", 1, "끝에 물음표가 있어. 물을 때는 Are가 먼저야."],
       ["___ right.", "네 말이 맞아.", 0, "알려 주는 말이야."],
       ["___ my new manager?", "당신이 새로 온 제 매니저예요?", 1, "뒤에 오는 말이 길어도, 묻는 말이면 Are가 먼저야."],
-      ["___ not old.", "너는 나이가 많지 않아.", 0, "not이 있어도 알려 주는 말이면 You are 순서야."],
+      ["___ not busy.", "너는 안 바빠.", 0, "not이 있어도 알려 주는 말이면 You are 순서야."],
     ] },
     own: [
       ["그러니까 물어볼 때는 주인공이랑 am, is, are의 자리를 바꾸는 거지?", "맞아. You are를 Are you로 바꾸면 질문이 돼."],
@@ -70,7 +71,7 @@ const PLUS = {
     toeic: { p: "토익 듣기 파트 2는 질문 하나를 듣고 알맞은 대답을 고르는 문제 25개야. 맨 앞의 Who, What을 잡는 게 첫걸음이지. 오늘은 그 질문의 모양부터 눈으로 확인하자.", q: "Who ___ your manager?", ko: "네 매니저는 누구야?", o: [["is", "your manager는 한 명이니까 is야."], ["are", "your가 있어서 are 같지만, 세는 건 manager 한 명이야."], ["am", "am은 I하고만 써."], ["you", "'~이다'가 빠졌어. Who 다음에는 is가 와야 해."]] },
   },
   5: {
-    pic: { 1: "where" },
+pic: { 1: "where", 2: "athe" },
     pair: { h: "in일까, on일까?", A: ["in", "무언가의 안에 들어가 있을 때"], B: ["on", "무언가의 겉에 닿아 있을 때"], it: [
       ["The key is ___ my bag.", "그 열쇠는 내 가방 안에 있어.", 0, "가방 안에 들어가 있으니까 in이야."],
       ["Your bag is ___ the desk.", "네 가방은 책상 위에 있어.", 1, "책상 겉에 닿아 있으니까 on이야."],
@@ -78,6 +79,22 @@ const PLUS = {
       ["My bag is ___ the floor.", "내 가방은 바닥에 있어.", 1, "바닥에 닿아 있으니까 on이야."],
       ["The guests are ___ the hotel.", "그 손님들은 호텔 안에 있어.", 0, "건물 안이니까 in이야."],
       ["Room 5 is ___ this floor.", "5호는 이 층에 있어.", 1, "층은 바닥처럼 밟고 선 면으로 봐서 on this floor라고 해."],
+    ] },
+    pair2: { h: "in일까, at일까?", A: ["in", "방, 가방, 건물처럼 둘러싸인 곳의 안일 때"], B: ["at", "문 앞, 안내 자리, 집처럼 '그 자리'를 콕 집을 때"], it: [
+      ["Jun is ___ the desk.", "준은 안내 자리에 있어.", 1, "책상 속이 아니라 그 자리에 있는 거야."],
+      ["My key is ___ this bag.", "내 열쇠는 이 가방 안에 있어.", 0, "가방 안이니까 in이야."],
+      ["They are ___ home.", "그들은 집에 있어.", 1, "at home은 한 덩어리야."],
+      ["The guests are ___ Room 7.", "그 손님들은 7호 안에 있어.", 0, "방 안이니까 in이야."],
+      ["Who is ___ the door?", "문 앞에 누가 있어?", 1, "문이라는 그 자리에 있는 거야."],
+      ["The man is ___ this room.", "그 남자는 이 방 안에 있어.", 0, "방 안이니까 in이야."],
+    ] },
+    pair3: { h: "a일까, the일까?", A: ["a", "듣는 사람이 '어떤 거?' 하고 물을 만한 하나를 말할 때"], B: ["the", "듣는 사람도 아는 바로 그것을 말할 때"], it: [
+      ["This is ___ bag.", "이건 가방이야.", 0, "처음 말하는 어떤 가방 하나야."],
+      ["Where is ___ key?", "그 열쇠는 어디에 있어?", 1, "'그 열쇠'라고 콕 집었으니까 the야."],
+      ["I am ___ guest.", "나는 손님이야.", 0, "여러 손님 가운데 한 명이라는 말이야."],
+      ["She is at ___ door.", "그녀는 문 앞에 있어.", 1, "어느 문인지 듣는 사람도 바로 알아. 그래서 처음부터 the야."],
+      ["Is this ___ new bag?", "이거 새 가방이야?", 0, "처음 묻는 가방 하나야. 이미 말하던 가방이 아니야."],
+      ["___ man is not here.", "그 남자는 여기 없어.", 1, "'그 남자'니까 the야."],
     ] },
     own: [
       ["그러니까 am, is, are 뒤에 장소가 오면 '~에 있다'인 거지?", "맞아. 단어는 그대로고, 뒤에 장소가 오느냐로 뜻이 갈려."],
@@ -87,6 +104,7 @@ const PLUS = {
     toeic: { p: "토익 듣기 파트 1은 사진을 보고 맞는 설명을 고르는 문제 6개야. 무엇이 어디에 있는지 말하는 in, on, at이 자주 들려. 읽기에서는 이렇게 빈칸으로 나와.", q: "Your key is ___ the desk.", ko: "네 열쇠는 책상 위에 있어.", o: [["on", "책상 겉에 닿아 있으니까 on이야."], ["am", "'~이다'는 is가 이미 하고 있어."], ["here", "here는 '여기에'라는 말이라 뒤에 the desk를 이어 붙일 수 없어."], ["where", "where는 '어디에'라고 물을 때 써."]] },
   },
   6: {
+    pic: { 1: "many" },
     pair: { h: "a일까, an일까?", A: ["a", "바로 뒷말이 모음 소리로 시작하지 않을 때"], B: ["an", "바로 뒷말이 모음 소리(아, 에, 이, 오, 우)로 시작할 때"], it: [
       ["This is ___ old letter.", "이건 오래된 편지야.", 1, "바로 뒷말 old가 '오'로 시작해."],
       ["This is ___ letter.", "이건 편지야.", 0, "letter는 'ㄹ' 소리로 시작하니까 a야."],
@@ -103,6 +121,7 @@ const PLUS = {
     toeic: { p: "토익 파트 5에는 하나와 여럿을 가르는 문제도 나와. 앞에 있는 two, many 같은 말과 뒤에 있는 is, are가 답을 알려 줘.", q: "The two ___ are open.", ko: "그 창문 두 개는 열려 있어.", o: [["windows", "two와 are가 있으니까 여럿, 그래서 -s가 붙어."], ["window", "window 하나라면 two와 are가 올 수 없어."], ["a window", "two가 이미 개수를 말하고 있어서 a를 또 쓸 수 없어."], ["an window", "여럿이라 an이 필요 없고, window는 모음 소리로 시작하지도 않아."]] },
   },
   7: {
+    pic: { 2: "have" },
     pair: { h: "am을 쓸까, 말까?", A: ["am", "뒤에 이름, 상태, 장소가 올 때"], B: ["(없음)", "뒤에 know, need 같은 동사가 올 때"], it: [
       ["I ___ tired.", "나는 피곤해.", 0, "tired는 상태야. 동사가 없으니까 am이 필요해."],
       ["I ___ know Mina.", "나는 미나를 알아.", 1, "know가 동사야. 동사 자리는 하나니까 am은 쉬어."],
@@ -119,6 +138,7 @@ const PLUS = {
     toeic: { p: "토익 파트 5를 풀 때 가장 먼저 할 일은 '이 문장에 동사가 이미 있나?'를 보는 거야. 없으면 빈칸이 동사 자리야.", q: "The guests ___ two rooms.", ko: "그 손님들은 방 두 개가 필요해.", o: [["need", "문장에 동사가 없으니까 빈칸이 동사 자리야."], ["are need", "동사 자리는 하나야. are와 need를 같이 쓰지 않아."], ["are", "are만 쓰면 '손님들은 방 두 개다'라는 이상한 말이 돼."], ["many", "many는 '많은'이야. 동사 자리에는 못 와."]] },
   },
   8: {
+    pic: { 1: "sone" },
     pair: { h: "-s를 붙일까, 말까?", A: ["-s", "주인공이 한 명, 하나일 때 (I와 you는 빼고)"], B: ["(없음)", "주인공이 I, you이거나 둘 이상일 때"], it: [
       ["Mina live___ here.", "미나는 여기 살아.", 0, "미나 한 명이니까 lives야."],
       ["The guests sleep___ at night.", "그 손님들은 밤에 자.", 1, "guests에 이미 -s가 있어. 여럿이면 동사는 그대로야."],
@@ -173,6 +193,6 @@ for (const id in PLUS) if (H.lessons[id]) Object.assign(H.lessons[id], PLUS[id])
 const DIARY = [
   { need: 3, t: "첫 번째 장", lines: [["I am Mina. This is my hotel.", "나는 미나. 여기는 내 호텔이야."], ["It is old, and it is very big.", "오래됐고, 아주 커."], ["Jun is new today. He is a student.", "준이 오늘 새로 왔어. 학생이야."], ["Daniel is my old friend.", "대니얼은 내 오랜 친구야."], ["Mr. Han is not okay today.", "한 씨가 오늘은 괜찮지 않아."], ["Room 60 is closed. It is closed, and it is open.", "60호는 닫혀 있어. 닫혀 있는데, 열려 있어."]] },
   { need: 5, t: "두 번째 장", lines: [["Where is Daniel? Is he in Room 60?", "대니얼은 어디에 있지? 60호에 있나?"], ["The man is not there. The bag is there.", "그 남자는 거기 없어. 그 가방은 거기 있어."], ["Mr. Han is at the desk. He is not happy.", "한 씨는 안내 자리에 있어. 기분이 안 좋아."], ["Who is Sora? Is she a guest?", "소라는 누구지? 손님이 맞나?"], ["My room key is not in my bag.", "내 방 열쇠가 내 가방 안에 없어."], ["Is it in Room 60?", "그게 60호에 있나?"]] },
-  { need: 8, t: "세 번째 장", lines: [["I work here every day. I know every room.", "나는 여기서 매일 일해. 모든 방을 알아."], ["Sora wants the letters. Mr. Han wants the key.", "소라는 그 편지들을 원해. 한 씨는 그 열쇠를 원해."], ["Every night, Mr. Han goes to Room 60.", "매일 밤, 한 씨는 60호에 가."], ["He has a big lunch.", "그는 큰 도시락을 가지고 있어."], ["Who eats it? Is it Daniel?", "누가 그걸 먹지? 대니얼인가?"]] },
+  { need: 8, t: "세 번째 장", lines: [["I work here every day. I know every room.", "나는 여기서 매일 일해. 모든 방을 알아."], ["Sora wants the letters. Mr. Han wants the key.", "소라는 그 편지들을 원해. 한 씨는 그 열쇠를 원해."], ["Every night, Mr. Han goes to Room 60.", "매일 밤, 한 씨는 60호에 가."], ["He has a bag. Lunch is in the bag.", "그는 가방을 가지고 있어. 점심이 그 가방 안에 있어."], ["Who is hungry? Is it Daniel?", "누가 배고프지? 대니얼인가?"]] },
   { need: 10, t: "네 번째 장", lines: [["Now I see him. He is at the window.", "이제 그가 보여. 창가에 있어."], ["He remembers Sora, but he doesn't remember me.", "그는 소라를 기억하지만, 나를 기억 못 해."], ["Mr. Han knows why, but he doesn't speak.", "한 씨는 이유를 알지만, 말하지 않아."], ["Where does Daniel go in the morning?", "대니얼은 아침에 어디로 가지?"], ["I don't sleep now. I stay at the window.", "나는 이제 안 자. 창가에 머물러."]] },
 ];

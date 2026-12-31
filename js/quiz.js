@@ -1,7 +1,25 @@
 "use strict";
 // ───────── 문제 만들기 ─────────
+// 같은 뜻으로 똑같이 맞는 다른 답. 글로 일일이 적지 않아도 되도록 규칙으로 만듦
+// 시간 말은 앞에도 옴 / 호텔에서는 at도 in도 됨 / '집에 있다'는 at home도 home도 됨 / 없다는 have no도 됨 / please는 앞에도 뒤에도 옴
+const TIMES = "every day|every morning|every night|at night|in the morning|today|now";
+function altsOf(en, ko = "", given = []) {
+  const out = [en, ...given], add = f => out.slice().forEach(s => { const r = f(s); if (r && !out.includes(r)) out.push(r); });
+  const low = s => (/^(I\b|Jun|Mina|Sora|Daniel|Mr\.)/.test(s) ? s : s[0].toLowerCase() + s.slice(1)), HT = /\b(at|in) (?=(?:a|the|this|my|your) hotel\b)/;
+  if (!/안에|안에서/.test(ko)) add(s => HT.test(s) && s.replace(HT, m => (m === "at " ? "in " : "at ")));
+  if (/호텔|책상/.test(ko) && !/그 (호텔|책상)/.test(ko)) add(s => { const m = s.match(/\b(at|in|on|to) (a|the) (hotel|desk)\b/); return m && !(m[3] === "desk" && m[1] === "at") && s.replace(m[0], `${m[1]} ${m[2] === "a" ? "the" : "a"} ${m[3]}`); });
+  add(s => / at home\b/.test(s) && s.replace(" at home", " home"));
+  add(s => /\b(don't|doesn't) have (?!many\b)/.test(s) && !/[,?]/.test(s) && s.replace(/\b(don't|doesn't) have (?:an? )?/, (_, d) => (d === "don't" ? "have no " : "has no ")));
+  if (en === "I'm sorry.") out.push("Sorry.");
+  add(s => /^Please .*\.$/.test(s) && cap(s.slice(7, -1)) + ", please."); add(s => /, please\.$/.test(s) && "Please " + low(s.slice(0, -9)) + ".");
+  if (/\.$/.test(en) && !/please|, /i.test(en)) {
+    add(s => { const m = s.match(new RegExp(`^(.+) (${TIMES})\\.$`)); return m && !/ (at|in|for)$/.test(m[1]) && `${cap(m[2])} ${low(m[1])}.`; });
+    add(s => { const m = s.match(new RegExp(`^(${TIMES}) (.+)\\.$`, "i")); return m && `${cap(m[2])} ${lc(m[1])}.`; });
+  }
+  return out;
+}
 // 문장 은행: 수업마다 s(연습용), test(확인 시험용), 단어 예문, 이야기 문장
-const sentOf = (L, set) => (L[set] || []).map((a, i) => ({ id: `${set}${L.id}-${i}`, en: a[0], ko: a[1], alt: a[2] || [], L: L.id, set }));
+const sentOf = (L, set) => (L[set] || []).map((a, i) => ({ id: `${set}${L.id}-${i}`, en: a[0], ko: a[1], alt: altsOf(a[0], a[1], a[2] || []).slice(1), L: L.id, set }));
 const exOf = L => L.words.map((a, i) => ({ id: `e${L.id}-${i}`, en: a[5], ko: a[6], alt: [], L: L.id, set: "e" }));
 const storyOf = L => L.story.lines.map((a, i) => ({ id: `y${L.id}-${i}`, en: a[1], ko: a[2], alt: [], L: L.id, set: "y", who: a[0] }));
 const openTo = () => lastLearned();
@@ -28,10 +46,16 @@ const DK = { t: "모르겠어", dk: true };
 function wMean(w, o = {}) {
   const e = wInfo(w), R = wordRivals(e, o.max || e.L), opts = shuffle([e, ...R]);
   return { k: "choice", type: o.hide ? "듣고 뜻 고르기" : "뜻 고르기", ask: o.hide ? "잘 듣고 뜻을 골라 봐." : "무슨 뜻일까?", big: o.hide ? null : e.w, play: e.w, hide: !!o.hide,
-    o: [...opts.map(x => ({ t: x.ko, why: x.w === e.w ? "" : `'${x.ko}'${josa(x.ko, "은")} ${x.w}야.` })), ...(o.dk ? [DK] : [])], a: opts.indexOf(e), w: e.w, keys: ["w:" + lc(e.w)] };
+    o: [...opts.map(x => ({ t: x.ko, why: x.w === e.w ? "" : `'${x.ko}'${josa(x.ko, "은")} ${x.w}${josa(x.w, "이야", x.read)}.` })), ...(o.dk ? [DK] : [])], a: opts.indexOf(e), w: e.w, keys: ["w:" + lc(e.w)] };
 }
+// 소리가 똑같은 짝은 귀로만 들어서는 못 가림. 둘 다 배운 뒤에는 받아쓰기 대신 뜻을 보고 씀
+const HOMO = "to two too|no know|here hear|right write|there their|see sea|new knew|by buy|our hour|one won|for four|meet meat|week weak|I eye".split("|").map(s => s.split(" ").map(lc));
+const soundsLike = w => HOMO.some(g => g.includes(lc(w)) && g.some(x => x !== lc(w) && LEX.has(x)));
+// 배우지 않았지만 뜻이 맞는 말. 틀렸다고 하지 않고 다시 쓸 기회를 줌
+const SYN = { home: "house", speak: "talk say tell", see: "look watch", big: "large", small: "little", start: "begin", finish: "end", happy: "glad", right: "correct", phone: "telephone", okay: "fine", closed: "shut", very: "really so", answer: "reply", call: "phone ring", job: "work", guest: "customer visitor", manager: "boss", a: "one", one: "a", every: "all", letter: "mail", woman: "lady" };
+const synOf = (x, t) => x.one && !x.play && !x.gap && (SYN[lc(x.w)] || "").split(" ").includes(lc(t));
 function wType(w, o = {}) {
-  const e = wInfo(w); const hint = o.hint ? e.w[0] + " _".repeat(e.w.length - 1) : "";
+  const e = wInfo(w); if (o.dict && soundsLike(w)) o = { ...o, dict: false, hint: true }; const hint = o.hint && e.w.length > 1 ? e.w[0] + " _".repeat(e.w.length - 1) : "";
   return { k: "type", one: true, type: o.dict ? "듣고 쓰기" : "단어 쓰기", ask: o.dict ? "들리는 단어를 써 봐." : "영어로 써 봐.", ko: o.dict ? null : e.ko, hint, play: o.dict ? e.w : null, acc: [e.w], w: e.w, dk: !!o.dk, keys: ["w:" + lc(e.w)] };
 }
 // 그 단어가 들어간, 다 배운 말로만 된 문장
@@ -41,8 +65,9 @@ function sentWith(w, max) {
 const blank = (en, w) => { let hit = false; return en.replace(/[A-Za-z]+(?:'[A-Za-z]+)?/g, t => (!hit && lc(t) === lc(w) ? (hit = true, "___") : t)); };
 function wGap(w, o = {}) {
   const e = wInfo(w), max = o.max || openTo(), x = sentWith(w, max); if (!x) return wType(w, { hint: true });
+  if (/^(a|an|the|in|at|on|to)$/.test(lc(e.w))) o = { ...o, type: true }; // 보기로 내면 둘 다 말이 되는 일이 생김 (in the hotel, at the hotel)
   const text = blank(x.en, e.w); markSeen(x.id);
-  if (o.type) return { k: "type", one: true, type: "문장 속 단어 쓰기", ask: "빈칸에 들어갈 단어를 써 봐.", ko: x.ko, gap: text, acc: [e.w], w: e.w, en: x.en, hint: e.w[0] + "…", keys: ["w:" + lc(e.w)] };
+  if (o.type) return { k: "type", one: true, type: "문장 속 단어 쓰기", ask: "빈칸에 들어갈 단어를 써 봐.", ko: x.ko, gap: text, acc: [e.w], w: e.w, en: x.en, hint: e.w.length > 1 ? e.w[0] + "…" : "", keys: ["w:" + lc(e.w)] };
   const cand = wordRivals(e, max, 3, "w"), opts = shuffle([e, ...cand]);
   return { k: "choice", type: "문장 속 단어", ask: "빈칸에 알맞은 단어는?", gap: text, ko: x.ko, o: opts.map(y => ({ t: y.w, en: true, why: y === e ? "" : `${y.w}${josa(y.w, "은", y.read)} '${y.ko}'${josa(y.ko, "이야")}.` })), a: opts.indexOf(e), w: e.w, en: x.en, keys: ["w:" + lc(e.w)] };
 }
@@ -77,7 +102,7 @@ function gapQ(L, set, i) {
   return { k: "choice", type: "빈칸 채우기", ask: "빈칸에 알맞은 말은?", gap: text, ko, o: order.map(x => ({ t: x[0], en: true, why: x[1] })), a: order.indexOf(ans), en: text.replace("___", ans[0] === "(없음)" ? "" : ans[0]).replace(/\s+/g, " ").replace(/^./, c => c.toUpperCase()), koA: ko, sid: `${set}${L.id}-${i}`, L: L.id, showWhy: true };
 }
 // 틀린 문장 고치기: [틀린 문장, 맞는 문장, 이유, 뜻, 다른 정답]
-const fixQ = (L, i) => { const [bad, good, why, ko, alt] = L.fix[i]; return { k: "type", type: "틀린 곳 고치기", ask: "틀린 문장이야. 맞게 고쳐 써 봐.", bad, ko, acc: [good, ...(alt || [])], en: good, note: why, sid: `f${L.id}-${i}`, L: L.id }; };
+const fixQ = (L, i) => { const [bad, good, why, ko, alt] = L.fix[i]; return { k: "type", type: "틀린 곳 고치기", ask: "틀린 문장이야. 맞게 고쳐 써 봐.", bad, ko, acc: altsOf(good, ko, alt || []), en: good, note: why, sid: `f${L.id}-${i}`, L: L.id }; };
 const fixPick = (L, i) => {
   const [bad, good, why, ko] = L.fix[i], other = pick(L.fix.filter((x, j) => j !== i), 1)[0];
   const opts = shuffle([{ t: good, en: true, why: "", good: 1 }, { t: bad, en: true, why }, ...(other ? [{ t: other[0], en: true, why: other[2] }] : [])]);
@@ -85,10 +110,15 @@ const fixPick = (L, i) => {
 };
 // 갈라 보기: 헷갈리는 둘 중 하나를 빠르게 고름
 const fill = (t, w) => { w = w[0] === "(" ? "" : w; const s = t.replace(/(\S?)-?___/, (_, c) => c + (w[0] === "-" ? w.slice(1) : w)).replace(/\s+/g, " ").trim(); return s[0].toUpperCase() + s.slice(1); };
-const pairQ = (L, i) => { const p = L.pair, [t, ko, a, why] = p.it[i], cased = w => (/^___/.test(t) ? w[0].toUpperCase() + w.slice(1) : /^[A-Z][a-z]+$/.test(w) ? lc(w) : w), O = [p.A, p.B].map(x => cased(x[0])); return { k: "choice", type: "갈라 보기", ask: p.h, gap: t, ko, o: O.map(w => ({ t: w, en: true, why })), a, en: fill(t, O[a]), sid: `p${L.id}-${i}`, L: L.id, one1: 1, pair: 1 }; };
+// 갈라 볼 짝이 둘 이상인 방도 있음(pair2, pair3). 번호는 앞 짝부터 이어서 셈
+const pairsOf = L => [L.pair, L.pair2, L.pair3].filter(Boolean);
+const pairAt = (L, i) => { for (const p of pairsOf(L)) { if (i < p.it.length) return [p, i]; i -= p.it.length; } };
+const pairN = L => pairsOf(L).reduce((n, p) => n + p.it.length, 0);
+const pairIx = L => { let n = 0; const P = pairsOf(L); return P.flatMap(p => { const I = shuffle(p.it.map((_, i) => n + i)).slice(0, P.length > 1 ? 4 : 6); n += p.it.length; return I; }); };
+const pairQ = (L, k) => { const [p, i] = pairAt(L, k), [t, ko, a, why] = p.it[i], cased = w => (/^___/.test(t) ? w[0].toUpperCase() + w.slice(1) : /^[A-Z][a-z]+$/.test(w) ? lc(w) : w), O = [p.A, p.B].map(x => cased(x[0])); return { k: "choice", type: "갈라 보기", ask: p.h, gap: t, ko, o: O.map(w => ({ t: w, en: true, why })), a, en: fill(t, O[a]), sid: `p${L.id}-${k}`, L: L.id, one1: 1, pair: k + 1 }; };
 // 토익에서는 이렇게
 const toeicQ = L => { const T = L.toeic, order = shuffle(T.o); return { k: "choice", type: "토익에서는 이렇게 나와", pre: T.p, ask: "빈칸에 알맞은 말은?", gap: T.q, o: order.map(x => ({ t: x[0], en: true, why: x[1] })), a: order.indexOf(T.o[0]), en: fill(T.q, T.o[0][0]), koA: T.ko, noKo: 1, ko: T.ko, sid: `t${L.id}-0`, L: L.id }; };
-const storyQ = (L, i) => { const s = L.story.q[i], order = shuffle(s.o); return { k: "choice", type: "이야기 확인", ask: s.q, o: order.map(x => ({ t: x[0], why: x[1] })), a: order.indexOf(s.o[s.a]), story: L.id, line: s.line, L: L.id }; };
+const storyQ = (L, i) => { const s = L.story.q[i], order = shuffle(s.o); return { k: "choice", type: "이야기 확인", ask: s.q, o: order.map(x => ({ t: x[0], why: x[1] })), a: order.indexOf(s.o[s.a]), story: L.id, line: s.line, sid: `st${L.id}-${i}`, lg: { en: L.story.lines[s.line][1], ko: s.q }, L: L.id }; };
 const ruleKey = id => "r:" + id;
 // 규칙 복습 문제 n개 (처음 보는 것 먼저)
 function ruleQs(id, n) {
@@ -158,7 +188,7 @@ function buildStep(name, ss) {
     case "apply": return buildApply(L);
     case "listen": return buildListen(L);
     case "story": return [{ k: "read", L: L.id, mode: "main" }, ...L.story.q.map((_, i) => storyQ(L, i)), ...echoQs(), { k: "gain", L: L.id }];
-    case "fix": return shuffle(weakQs(10));
+    case "fix": return ss.W ? shuffle(S.log.filter(e => ((S.week[ss.W] || {}).miss || []).includes(e.key)).map(logQ).filter(Boolean)).slice(0, 15) : shuffle(weakQs(10));
     case "test": return buildTest(L, (ss.try || 0) + (S.skip[L.id] ? 1 : 0));
     case "relearn": return buildRelearn(L, ss.wrong || []);
     case "mix": return buildMix();
@@ -172,7 +202,7 @@ const miniQ = s => { const o = shuffle(s.o); return { ask: s.q, o: o.map(x => ({
 // 규칙 설명 화면들 (미리 푼 세 문제를 다 맞으면 헷갈리기 쉬운 것과 정리만)
 function ruleScreens(L, known) {
   const out = []; if (!known) { if (L.rule.see) out.push({ k: "see", L: L.id, qq: miniQ(L.rule.see) }); L.rule.steps.forEach((s, i) => out.push({ k: "rule", L: L.id, i, qq: miniQ(s.q) })); }
-  out.push({ k: "exc", L: L.id }, ...shuffle(L.pair.it.map((_, i) => i)).map(i => pairQ(L, i)), { k: "sum", L: L.id, own: 1, qq: miniQ({ q: "네 말로 하면 어느 쪽이야?", o: L.own, a: 0 }) }); return out;
+  out.push({ k: "exc", L: L.id }, ...pairIx(L).map(i => pairQ(L, i)), { k: "sum", L: L.id, own: 1, qq: miniQ({ q: "네 말로 하면 어느 쪽이야?", o: L.own, a: 0 }) }); return out;
 }
 // 새 단어 배우기: 3개씩 묶어 소개 → 뜻 → 듣기 → 쓰기
 function wordDrill(ws, L) {
@@ -208,22 +238,29 @@ function buildListen(L) {
 }
 const PASS = 0.8, SKIP_PASS = 0.9;
 function buildTest(L, n) { // n: 몇 번째 시험인지. 시험마다 다른 문장을 냄
-  const T = sentOf(L, "test"), at = k => T[(n * 6 + k) % T.length], W = shuffle(L.words.map(a => a[0])), g = L.tgap.map((_, i) => i), G = [0, 1, 2].map(k => g[(n * 3 + k) % g.length]);
+  const g = L.tgap.map((_, i) => i), G = [0, 1, 2].map(k => g[(n * 3 + k) % g.length]), dup = new Set(G.map(i => canon(gapQ(L, "tgap", i).en)));
+  const T = sentOf(L, "test"), at0 = [0, 1, 2, 3, 4, 5].map(k => T[(n * 6 + k) % T.length]), spare = T.filter(x => !at0.includes(x) && !dup.has(canon(x.en))), W = shuffle(L.words.map(a => a[0]));
+  const at = k => (dup.has(canon(at0[k].en)) && spare.length ? (at0[k] = spare.shift()) : at0[k]); // 빈칸 문제와 같은 문장은 다른 것으로
   const kinds = n % 2 ? [sType, x => sMean(x, { hide: true, max: L.id }), sType, sOrder, sType, sDict] : [sOrder, sType, x => sMean(x, { hide: true, max: L.id }), sType, sDict, sType];
   const Q = [...W.slice(0, 4).map((w, i) => (i % 2 && canSound() ? wType(w, { dict: true }) : wType(w))), ...G.map(i => gapQ(L, "tgap", i)), ...kinds.map((f, k) => f(at(k)))];
   return shuffle(Q).map(q => Object.assign(q, { test: 1, tp: q.w ? "단어" : q.hide ? "듣기" : q.gap ? "빈칸" : "문장" }));
 }
-function buildSkipTest(L) { // 바로 시험: 단어는 넷 더, 문장은 쓰기 위주
-  const Q = buildTest(L, 0), have = new Set(Q.filter(q => q.w).map(q => q.w)); const more = shuffle(L.words.map(a => a[0]).filter(w => !have.has(w))).slice(0, 4).map(w => wType(w));
+function buildSkipTest(L) { // 바로 시험: 단어는 전부(안 물어본 단어를 배운 것으로 치지 않게), 문장은 쓰기 위주
+  const Q = buildTest(L, 0), have = new Set(Q.filter(q => q.w).map(q => q.w)); const more = shuffle(L.words.map(a => a[0]).filter(w => !have.has(w))).map(w => wType(w));
   return shuffle([...Q, ...more, fixQ(L, 0)]).map(q => Object.assign(q, { test: 1, tp: q.tp || (q.w ? "단어" : "문장") }));
 }
+// 주간 시험의 토익형 문제. 막힌 곳에서 다시 낼 때도 씀
+const p2Q = (W, i) => { const p = W.p2[i]; return { k: "choice", type: "질문에 맞는 대답", ask: "질문을 듣고 알맞은 대답을 골라 봐.", p2: [p.q, p.o.map(x => x[0])], hide: true, o: p.o.map((x, j) => ({ t: "ABC"[j], why: x[1], full: x[0], fullKo: x[2] })), a: p.a, en: p.q, koA: p.ko, sid: `pt${W.id}-${i}`, L: p.r }; };
+const p5Q = (W, i) => { const g = W.p5[i]; return Object.assign(gapQ({ id: W.id, p5: W.p5 }, "p5", i), { noKo: 1, sid: `pf${W.id}-${i}`, L: g[4], type: "빈칸 채우기 (토익형)" }); };
+const readQ = (W, i) => { const s = W.read.q[i], order = shuffle(s.o); return { k: "choice", type: "글 읽고 답하기", doc: W.id, ask: s.q, o: order.map(x => ({ t: x[0], en: !!s.en, why: x[1] })), a: order.indexOf(s.o[s.a]), sid: `rd${W.id}-${i}`, lg: { en: s.en ? s.q : "", ko: s.en ? "글 읽고 답하기" : s.q }, L: W.lessons[4] }; };
+const WEEK_PASS = 0.8;
 function buildWeek(W) {
   const out = []; const T = W.lessons.flatMap(id => bySeen(sentOf(H.lessons[id], "test")).slice(0, 2)); const sh = shuffle(T);
   const A = [...sh.slice(0, 5).map(sType), ...sh.slice(5, 7).map(x => sDict(x)), ...sh.slice(7, 10).map(x => sMean(x, { hide: true, max: Math.max(...W.lessons) }))].map(q => Object.assign(q, { test: 1, part: "문장", keys: [ruleKey(q.L)] }));
-  out.push({ k: "note", h: `주간 시험 ${W.id}`, p: "이번 주에 배운 걸 섞어서 풀어 봐. 토익과 같은 모양의 문제도 들어 있어. 통과 기준은 없어. 어디가 약한지 찾아서 다음 주 복습에 넣는 시험이야." }, ...shuffle(A));
-  out.push({ k: "note", h: "대답 고르기", p: "토익 듣기 두 번째 부분(파트 2)과 같은 모양이야. 질문 하나와 대답 셋을 귀로만 듣고, 가장 알맞은 대답을 골라." }, ...W.p2.map((p, i) => ({ k: "choice", type: "질문에 맞는 대답", ask: "질문을 듣고 알맞은 대답을 골라 봐.", p2: [p.q, p.o.map(x => x[0])], hide: true, o: p.o.map((x, j) => ({ t: "ABC"[j], why: x[1], full: x[0], fullKo: x[2] })), a: p.a, en: p.q, koA: p.ko, test: 1, part: "듣기", keys: p.r ? [ruleKey(p.r)] : [] })));
-  out.push({ k: "note", h: "빈칸 채우기", p: "토익 읽기 첫 부분(파트 5)과 같은 모양이야. 한국어 뜻 없이 영어만 보고 골라." }, ...W.p5.map((g, i) => Object.assign(gapQ({ id: W.id, p5: W.p5 }, "p5", i), { noKo: 1, sid: null, L: g[4], test: 1, part: "빈칸", type: "빈칸 채우기 (토익형)", keys: [ruleKey(g[4])] })));
-  out.push({ k: "note", h: "글 읽기", p: "토익 마지막 부분(파트 7)처럼 짧은 글을 읽고 답을 찾아." }, ...W.read.q.map((s, i) => { const order = shuffle(s.o); return { k: "choice", type: "글 읽고 답하기", doc: W.id, ask: s.q, o: order.map(x => ({ t: x[0], en: !!s.en, why: x[1] })), a: order.indexOf(s.o[s.a]), test: 1, part: "읽기", keys: [] }; }));
+  out.push({ k: "note", h: `주간 시험 ${W.id}`, p: "이번 주에 배운 걸 섞어서 풀어 봐. 토익과 같은 모양의 문제도 들어 있어. 합격선은 80%야. 못 미쳐도 다음 층은 열리고, 틀린 것만 바로 다시 풀 수 있어." }, ...shuffle(A));
+  out.push({ k: "note", h: "대답 고르기", p: "토익 듣기 두 번째 부분(파트 2)과 같은 모양이야. 질문 하나와 대답 셋을 귀로만 듣고, 가장 알맞은 대답을 골라." }, ...W.p2.map((p, i) => Object.assign(p2Q(W, i), { test: 1, part: "듣기", keys: p.r ? [ruleKey(p.r)] : [] })));
+  out.push({ k: "note", h: "빈칸 채우기", p: "토익 읽기 첫 부분(파트 5)과 같은 모양이야. 한국어 뜻 없이 영어만 보고 골라." }, ...W.p5.map((g, i) => Object.assign(p5Q(W, i), { test: 1, part: "빈칸", keys: [ruleKey(g[4])] })));
+  out.push({ k: "note", h: "글 읽기", p: "토익 마지막 부분(파트 7)처럼 짧은 글을 읽고 답을 찾아." }, ...W.read.q.map((s, i) => Object.assign(readQ(W, i), { test: 1, part: "읽기", keys: [] })));
   return out;
 }
 // 시험에서 틀린 것만 다시: 규칙 정리 → 틀린 단어·문장 → 비슷한 문장

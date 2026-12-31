@@ -27,6 +27,7 @@ function changes(p, id, k) { // 이 문장을 id호까지 배운 규칙으로 �
     // '~ 학생이야'처럼 뒤에 한 사람이 오는 문장은 한 사람끼리만 바꿈
     const one = (id < 2 ? [["You", "pl"], ["I", "I"], ["Mina", "sg"]] : [["He", "sg"], ["You", "pl"], ["She", "sg"]])[k % 3];
     if (live && (/^(a|my) /.test(p.rest) || id < 2) && !/\b(man|woman)\b/.test(p.rest) && !NAMES[lc(p.rest)] && !(one[0] === "I" && /\bmy\b/.test(p.rest)) && !(p.s === "I" && one[0] === "You" && /\bmy\b/.test(p.rest)) && p.s !== one[0] && !/ and |^(We|They|These)/.test(p.s)) out.push({ k: "a", from: 1, ask: to(one[0]), en: `${one[0]} ${beOf(one[1])} ${p.rest}.` });
+    if (/^you are right$/i.test(`${p.s} ${p.v} ${p.rest}`)) return out; // '네 말이 맞아'는 바꾸면 뜻이 어색해짐
     if (id >= 3) out.push({ k: "n", from: 3, ask: "'아니야'라는 문장으로 바꿔 써 봐.", en: `${p.s} ${p.v} not ${p.rest}.` });
     if (id >= 4 && !no) out.push({ k: "q", from: 4, ask: "물어보는 문장으로 바꿔 써 봐.", en: `${cap(p.v)} ${lowS(p.s)} ${p.rest}?` });
     if (id >= 4 && live && p.state && p.s !== who[0]) out.push({ k: "2", ask: `주인공을 ${who[0]}로 바꾸고, '아니야'라는 문장으로 써 봐.`, en: `${who[0]} ${beOf(who[1])} not ${p.rest}.` });
@@ -53,7 +54,7 @@ function varyOf(id) {
   for (let i = 0; i < 3; i++) take(fresh1, c => c.k === "2");
   return (VARY[id] = out);
 }
-const varyQ = (id, i) => { const v = varyOf(id)[i], two = v.k === "2"; return { k: "type", type: two ? "승부 문제, 두 군데 바꾸기" : "한 군데만 바꾸기", ask: v.ask, gap: v.base, ko: v.ko, acc: [v.en], en: v.en, sid: `v${id}-${i}`, L: id, vary: 1 }; };
+const varyQ = (id, i) => { const v = varyOf(id)[i], two = v.k === "2"; return { k: "type", type: two ? "승부 문제, 두 군데 바꾸기" : "한 군데만 바꾸기", ask: v.ask, gap: v.base, ko: v.ko, acc: altsOf(v.en, v.ko), en: v.en, sid: `v${id}-${i}`, L: id, vary: 1 }; };
 const varyQs = (id, n, two) => varyOf(id).map((v, i) => [v, i]).filter(a => (a[0].k === "2") === !!two).sort((a, b) => seenN(`v${id}-${a[1]}`) - seenN(`v${id}-${b[1]}`)).slice(0, n).map(a => varyQ(id, a[1]));
 
 // ── 헷갈리는 둘 ──
@@ -68,24 +69,27 @@ function apart(ws) { // 헷갈리는 둘이 같은 묶음(3개)에 들어가지 
 
 // ── 막힌 곳 ──
 // 틀렸거나 헷갈린 문제를 저절로 적어 두고, 다른 날 두 번 맞히면 지움
+KIND.read = ["읽기", "답이 들어 있는 문장부터 찾고, 그 문장만 천천히 다시 읽어 봐."];
 KIND.unsure = ["헷갈림", "맞혔지만 헷갈린 것도 여기 모여. 두 번 더 맞히면 사라져."];
 const logKey = x => x.logKey || (x.w ? "w:" + lc(x.w) : x.sid || "");
 function countKind(k) { const m = monday(today()), w = S.err[m] || (S.err[m] = {}); w[k] = (w[k] || 0) + 1; for (const d of Object.keys(S.err)) if (d < addDays(m, -56)) delete S.err[d]; }
 function noteMiss(x, kinds, ans) {
-  const key = logKey(x); if (!key || x.check || x.rulecheck) return; const k = kinds[0] || "mean"; if (k !== "unsure") countKind(k);
+  const key = logKey(x); if (!key || x.check || (x.rulecheck && kinds[0] !== "unsure")) return; const k = kinds[0] || "mean"; if (k !== "unsure") countKind(k);
   let e = S.log.find(a => a.key === key);
   if (e) { if (k === "unsure" && e.k !== "unsure") return; e.n++; } else { S.log.push(e = { key, n: 1 }); if (S.log.length > 150) S.log.shift(); }
-  Object.assign(e, { k, ok: 0, at: today(), last: "", ans: String(ans || "").slice(0, 80) }); if (x.logE) Object.assign(e, x.logE); else Object.assign(e, x.w ? { w: x.w, L: wInfo(x.w).L } : { en: x.en || "", ko: x.vary ? "" : x.koA || x.ko || "", L: x.L || 0, hear: x.hide ? 1 : 0 });
+  Object.assign(e, { k, ok: 0, at: today(), last: "", ans: String(ans || "").slice(0, 80) }); if (x.logE) Object.assign(e, x.logE); else Object.assign(e, x.w ? { w: x.w, L: wInfo(x.w).L } : { en: x.lg ? x.lg.en : x.en || "", ko: x.lg ? x.lg.ko : x.vary ? "" : x.koA || x.ko || "", L: x.L || 0, hear: x.hide ? 1 : 0 });
 }
 function noteHit(x) {
   const i = S.log.findIndex(a => a.key === logKey(x)), e = S.log[i]; if (!e || e.at >= today() || e.last === today()) return;
   e.last = today(); if (++e.ok >= 2) { S.log.splice(i, 1); S.fixed++; }
 }
-const kindOf = (x, g) => (x.k === "choice" ? (x.hide ? ["hear"] : x.w ? ["mean"] : ["pair"]) : g && g.giveup ? ["blank"] : x.one ? (x.play && x.hide ? ["hear"] : g && g.typo ? ["spell"] : ["word"]) : g && g.kinds && g.kinds.length ? g.kinds : ["order"]);
+const kindOf = (x, g) => (x.k === "choice" ? (x.lg ? ["read"] : x.hide ? ["hear"] : x.w ? ["mean"] : ["pair"]) : g && g.giveup ? ["blank"] : x.one ? (x.play && x.hide ? ["hear"] : g && g.typo ? ["spell"] : ["word"]) : g && g.kinds && g.kinds.length ? g.kinds : ["order"]);
 // 막힌 곳에서 문제를 다시 만듦. 한 번 맞힌 것은 같은 방의 다른 문장으로 바꿔서 물음
 function logQ(e) {
   const put = q => Object.assign(q, { logKey: e.key, logE: { w: e.w, en: e.en, ko: e.ko, L: e.L, hear: e.hear }, back: `${e.L}호에서 막혔던 곳, ${KIND[e.k][0]}` }); if (e.w) return LEX.has(lc(e.w)) ? put(e.ok || e.k === "spell" ? wType(e.w) : wordReview(e.w)) : null;
-  const [, set, id, i] = e.key.match(/^([a-z]+)(\d+)-(\d+)$/) || [], L = H.lessons[id]; if (!L || +id > openTo()) return null;
+  const [, set, id, i] = e.key.match(/^([a-z]+)(\d+)-(\d+)$/) || [], W = { pt: p2Q, pf: p5Q, rd: readQ }[set]; if (W) return H.weeks[id] && S.week[id] ? put(W(H.weeks[id], +i)) : null;
+  const L = H.lessons[id]; if (!L || +id > openTo()) return null;
+  if (set === "st") return L.story.q[i] ? put(storyQ(L, +i)) : null; if (set === "p" && !e.ok) return i < pairN(L) ? put(pairQ(L, +i)) : null;
   if (set === "v") return varyOf(+id)[i] ? put(varyQ(+id, +i)) : null;
   if (e.ok || !["s", "test", "e", "f", "gap", "tgap"].includes(set)) { const x = bySeen(pool(+id)).find(y => y.id !== e.key); return x ? put(e.hear && canSound() ? sDict(x) : sType(x)) : null; }
   if (set === "f") return L.fix[i] ? put(fixQ(L, +i)) : null; if (set === "gap" || set === "tgap") return L[set][i] ? put(gapQ(L, set, +i)) : null;
@@ -136,6 +140,7 @@ function notesHTML() {
 
 // ── 그림 ──
 const PICS = {
+  ...SCENES,
   where: `<div class="pics"><figure><svg viewBox="0 0 220 150" role="img" aria-label="열쇠가 가방 안에 있는 그림"><path d="M50 66h120l10 70H40z" fill="#7a4a2b"/><path d="M85 66c0-34 50-34 50 0" fill="none" stroke="#7a4a2b" stroke-width="8"/><rect x="62" y="78" width="96" height="46" rx="6" fill="#ffe9c4"/><g fill="none" stroke="#c98a00" stroke-width="7"><circle cx="90" cy="101" r="10"/><path d="M100 101h38M128 101v11M138 101v11"/></g></svg><figcaption><b class="en">in</b> 안에<span class="en">in the bag</span></figcaption></figure><figure><svg viewBox="0 0 220 150" role="img" aria-label="가방이 책상 위에 놓인 그림"><path d="M24 92h172v12H24zM40 104h10v40H40zM170 104h10v40h-10z" fill="#1f4e5f"/><path d="M78 46h64l6 46H72z" fill="#7a4a2b"/><path d="M95 46c0-20 30-20 30 0" fill="none" stroke="#7a4a2b" stroke-width="6"/><path d="M62 92h96" stroke="#d8432a" stroke-width="5"/></svg><figcaption><b class="en">on</b> 닿아서 위에<span class="en">on the desk</span></figcaption></figure><figure><svg viewBox="0 0 220 150" role="img" aria-label="준이 안내 자리에 서 있는 그림"><path d="M84 88h116v56H84z" fill="#1f4e5f"/><path d="M76 80h132v10H76z" fill="#163b48"/><circle cx="52" cy="52" r="15" fill="#e0a080"/><path d="M28 144c0-90 48-90 48 0z" fill="#d8432a"/><path d="M128 66h28v14h-28z" fill="#ffe08a"/><path d="M52 24v-14m0 0l-6 6m6-6l6 6" stroke="none" fill="none"/></svg><figcaption><b class="en">at</b> 그 자리에<span class="en">at the desk</span></figcaption></figure></div>`,
 };
 // 순서 그림: 한국어 조각과 영어 조각을 위아래로 놓고 같은 뜻끼리 이음. [영어, 끊어 읽기, 뜻]

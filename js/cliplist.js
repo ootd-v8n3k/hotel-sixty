@@ -5,12 +5,12 @@ function clipList() {
   const sent = (t, who) => { add(t, who); words(t); };
   for (const L of H.lessons) if (L) {
     L.words.forEach(a => { add(a[0]); sent(a[5]); });
-    for (const set of ["s", "test"]) L[set].forEach(a => { sent(a[0]); (a[2] || []).forEach(x => sent(x)); });
+    for (const set of ["s", "test"]) L[set].forEach(a => sent(a[0]));
     for (const set of ["gap", "tgap"]) L[set].forEach((_, i) => sent(gapQ(L, set, i).en));
-    L.fix.forEach(f => { sent(f[1]); (f[4] || []).forEach(x => sent(x)); });
+    L.fix.forEach(f => sent(f[1]));
     L.rule.see.rows.forEach(r => sent(r[0])); L.rule.steps.forEach(s => s.ex.forEach(x => sent(x[0]))); L.rule.exc.forEach(e => sent(e[2])); L.snd.ex.forEach(e => sent(e));
     L.story.lines.forEach(l => l[1] && sent(l[1], l[0]));
-    varyOf(L.id).forEach(v => { sent(v.base); sent(v.en); }); L.pair.it.forEach((_, i) => sent(pairQ(L, i).en)); sent(toeicQ(L).en);
+    varyOf(L.id).forEach(v => { sent(v.base); sent(v.en); }); for (let i = 0; i < pairN(L); i++) sent(pairQ(L, i).en); sent(toeicQ(L).en);
   }
   DIARY.forEach(d => d.lines.forEach(l => sent(l[0], "Mina")));
   ["A.", "B.", "C."].forEach(t => add(t));

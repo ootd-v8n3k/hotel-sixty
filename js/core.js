@@ -72,7 +72,7 @@ function gloss(t) {
 
 // ───────── 저장 ─────────
 const KEY = "hotel60.v1";
-const fresh = () => ({ v: 1, start: today(), cards: {}, done: {}, week: {}, days: {}, seen: {}, sess: null, backupAt: null, streakBest: 0, skip: {}, wg: {}, log: [], err: {}, ask: [], fixed: 0, tr: {}, picks: 0, offer: null, set: { auto: 1, pace: "auto", exam: null, fs: 1 }, t: 0 });
+const fresh = () => ({ v: 1, start: today(), cards: {}, done: {}, week: {}, days: {}, seen: {}, sess: null, hold: null, backupAt: null, streakBest: 0, skip: {}, wg: {}, log: [], err: {}, ask: [], fixed: 0, tr: {}, picks: 0, offer: null, set: { auto: 1, pace: "auto", exam: null, fs: 1 }, t: 0 });
 let S = fresh();
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
 function normalize(o) {
