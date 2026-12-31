@@ -72,12 +72,12 @@ function gloss(t) {
 
 // ───────── 저장 ─────────
 const KEY = "hotel60.v1";
-const fresh = () => ({ v: 1, start: today(), cards: {}, done: {}, week: {}, days: {}, seen: {}, sess: null, backupAt: null, streakBest: 0, skip: {}, wg: {}, set: { auto: 1, pace: "auto", exam: null }, t: 0 });
+const fresh = () => ({ v: 1, start: today(), cards: {}, done: {}, week: {}, days: {}, seen: {}, sess: null, backupAt: null, streakBest: 0, skip: {}, wg: {}, log: [], err: {}, ask: [], fixed: 0, tr: {}, picks: 0, offer: null, set: { auto: 1, pace: "auto", exam: null, fs: 1 }, t: 0 });
 let S = fresh();
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
 function normalize(o) {
   const f = fresh(); if (!isObj(o)) return f;
-  for (const k in f) if (o[k] === undefined || (isObj(f[k]) && !isObj(o[k]))) o[k] = f[k];
+  for (const k in f) if (o[k] === undefined || (isObj(f[k]) && !isObj(o[k])) || (Array.isArray(f[k]) && !Array.isArray(o[k]))) o[k] = f[k];
   o.set = Object.assign(f.set, o.set);
   return o;
 }
@@ -156,8 +156,8 @@ const weekRooms = () => { const m = monday(today()); return Object.values(S.done
 // 일주일에 목표한 날을 채운 주가 몇 주 이어졌는지. 하루 빠졌다고 끊기지 않게 주 단위로 셈
 function weekChain() {
   const cnt = {}; for (const d of studyDays()) { const m = monday(d); cnt[m] = (cnt[m] || 0) + 1; }
-  let m = monday(today()), n = 0; if ((cnt[m] || 0) >= goalAt(m)) n++;
-  for (m = addDays(m, -7); cnt[m] && cnt[m] >= goalAt(m); m = addDays(m, -7)) n++;
+  let m = monday(today()), n = 0, miss = S.tr.safe || 0; if ((cnt[m] || 0) >= goalAt(m)) n++; // miss: '금고' 특성으로 봐주는 주
+  for (m = addDays(m, -7); m >= monday(S.start); m = addDays(m, -7)) { if (cnt[m] && cnt[m] >= goalAt(m)) n++; else if (miss-- <= 0) break; }
   return n;
 }
 // 2년 계획과 견주기: 500개 방을 2028년 말까지

@@ -23,6 +23,16 @@ for (const L of H.lessons) if (L) {
   if (L.fix.length < 5) no(w, "고치기 부족"); L.fix.forEach(f => { known(`${w} fix`, f[1], id); if (same(f[0], f[1])) no(w, `고치기 앞뒤가 같음 ${f[0]}`); if (!f[2] || !f[3]) no(w, "고치기 이유 없음"); });
   L.rule.see.rows.forEach(r => known(`${w} see`, r[0], id)); opts(`${w} see`, L.rule.see.o, L.rule.see.a);
   L.rule.steps.forEach((s, i) => { s.ex.forEach(x => { known(`${w} rule${i}`, x[0], id); const g = x[1].split(" / ").map(p => p.replace(/^\*/, "").split(":")[0]).join(" "); if (canon(g) !== canon(x[0].replace(" - ", " "))) no(w, `끊어 읽기 다름: ${x[0]} | ${g}`); if (!/\*/.test(x[1])) no(w, `동사 표시 없음 ${x[0]}`); }); opts(`${w} rule${i}`, s.q.o, s.q.a); });
+  // 덧붙인 것: 갈라 보기, 내 말로 정리, 토익 모양, 한 군데 바꾸기
+  if (!L.pair || !L.own || !L.toeic) no(w, "갈라 보기, 내 말로, 토익 중 없는 것이 있음"); else {
+    const TS = new Set([...L.test.map(a => canon(a[0])), ...L.tgap.map((_, i) => canon(gapQ(L, "tgap", i).en))]);
+    if (L.pair.it.length < 6) no(w, "갈라 보기 6개 미만"); [0, 1].forEach(v => { if (L.pair.it.filter(a => a[2] === v).length < 2) no(w, "갈라 보기 답이 한쪽으로 쏠림"); });
+    L.pair.it.forEach((a, i) => { const q = pairQ(L, i); known(`${w} 갈라 보기`, q.en, id); known(`${w} 갈라 보기 오답`, q.o[1 - q.a].t === "-s" ? "" : q.o[1 - q.a].t, id); if (!a[3] || !a[1]) no(w, `갈라 보기 ${i} 칸 부족`); if (TS.has(canon(q.en))) no(w, `갈라 보기가 시험 문장과 같음: ${q.en}`); info.push(`${w} 갈라 보기: ${q.en}`); });
+    opts(`${w} 내 말로`, L.own, 0); opts(`${w} 토익`, L.toeic.o, 0, 1, id); if (L.toeic.o.length !== 4) no(w, "토익 보기 4개 아님"); const t = toeicQ(L); known(`${w} 토익`, t.en, id); if (TS.has(canon(t.en))) no(w, `토익 문장이 시험과 같음: ${t.en}`);
+    const V1 = varyOf(id); if (V1.length < (id < 3 ? 3 : 6)) no(w, `바꾸기 문제 ${V1.length}개`); V1.forEach(v => { known(`${w} 바꾸기`, v.en, id); known(`${w} 바꾸기 원래`, v.base, id); if (TS.has(canon(v.en))) no(w, `바꾸기 정답이 시험과 같음: ${v.en}`); info.push(`${w} 바꾸기 [${v.k}] ${v.base} | ${v.ask} | ${v.en}`); });
+    L.rule.steps.forEach((s, i) => { const h = orderPic(s.ex[0]); if (/undefined/.test(h)) no(w, `순서 그림 ${i}`); });
+  }
+  for (const a of L.words) twinsOf(a[0]).forEach(t => { if (!LEX.get(t) && !an0(t)) info.push(`짝 목록에만 있는 말 ${t}`); });
   L.rule.exc.forEach(e => known(`${w} exc`, e[2], id)); L.snd.ex.forEach(e => known(`${w} snd`, e, id));
   L.story.lines.forEach(l => { if (l[1]) known(`${w} story`, l[1], id); if (l[0] !== "*" && !VOICES[l[0]]) no(w, `목소리 없음 ${l[0]}`); }); L.story.q.forEach((s, i) => { opts(`${w} storyq${i}`, s.o, s.a); if (!L.story.lines[s.line] || !L.story.lines[s.line][1]) no(w, `이야기 문제 ${i} 줄 번호`); });
   // 앞에서 배운 단어가 다시 쓰이는 정도
@@ -34,8 +44,9 @@ for (const W of H.weeks) if (W) {
   W.p5.forEach((g, i) => { known(w, g[0], m); opts(`${w} p5-${i}`, g[2], g[3], 1, m); if (!H.lessons[g[4]]) no(w, "규칙 번호"); });
   known(w, W.read.lines.join(" "), m); if (W.read.ko.length !== W.read.lines.length) no(w, "읽기 뜻 줄 수"); W.read.q.forEach((s, i) => { opts(`${w} read${i}`, s.o, s.a, s.en, m); if (s.en) known(w, s.q, m); });
 }
+DIARY.forEach((d, i) => d.lines.forEach(l => { known(`일기 ${i + 1}`, l[0], d.need); if (!l[1]) no("일기", "뜻 없음 " + l[0]); }));
 // 설명 글 속 영어 가운데 아직 안 배운 말 (일부러 틀린 예가 섞여 있어 목록만 보여 줌)
-for (const L of H.lessons) if (L) { const txt = JSON.stringify([L.rule, L.snd, L.words.map(a => a[7]), L.gap, L.tgap, L.fix, L.story.q]); const un = uniq(toks(txt.replace(/\\"/g, " ")).filter(t => { const a = an0(t); return !a || a.L > L.id; }).filter(t => !/^(h|p|q|o|a|ex|rows|see|steps|exc|sum|line|name|n|es|s)$/.test(t))); if (un.length) info.push(`${L.id}호 설명 속 안 배운 말: ${un.join(", ")}`); }
+for (const L of H.lessons) if (L) { const txt = JSON.stringify([L.rule, L.snd, L.words.map(a => a[7]), L.gap, L.tgap, L.fix, L.story.q, L.pair, L.own, L.toeic]); const un = uniq(toks(txt.replace(/\\"/g, " ")).filter(t => { const a = an0(t); return !a || a.L > L.id; }).filter(t => !/^(h|p|q|o|a|ex|rows|see|steps|exc|sum|line|name|n|es|s)$/.test(t))); if (un.length) info.push(`${L.id}호 설명 속 안 배운 말: ${un.join(", ")}`); }
 analyze = an0;
 
 // ③ 채점
@@ -67,9 +78,10 @@ function autoplay(rate, log) {
     const dv = document.createElement("div"); dv.innerHTML = h; dv.querySelectorAll("[data-say]").forEach(b => heard(b.dataset.say, b.dataset.who)); dv.querySelectorAll("[data-w]").forEach(b => heard(wordForm(b.dataset.w))); autoPlay(x); if (x.en) heard(x.en.replace(" - ", " "), x.p2 ? "Woman" : "");
     const key = step() + "·" + (x.type || x.k); cnt[key] = (cnt[key] || 0) + 1; steps++;
     const doc = document.getElementById("app"); if (["choice", "type", "order"].includes(x.k)) {
-      const ok = Math.random() < rate; if (x.k === "choice") { if (x.a < 0 || x.a >= x.o.length) no("정답 번호", JSON.stringify(x)); if (uniq(x.o.map(o => o.t)).length !== x.o.length && !x.p2) no("보기 중복", JSON.stringify(x.o.map(o => o.t))); if (x.o.length < 3) no("보기 수", x.type); }
+      const ok = Math.random() < rate; if (x.k === "choice") { if (x.a < 0 || x.a >= x.o.length) no("정답 번호", JSON.stringify(x)); if (uniq(x.o.map(o => o.t)).length !== x.o.length && !x.p2) no("보기 중복", JSON.stringify(x.o.map(o => o.t))); if (x.o.length < (x.pair ? 2 : 3)) no("보기 수", x.type); }
       if (x.k === "type" && !gradeText(x.acc[0], x.acc).ok) no("정답이 틀림 처리", x.acc[0]);
-      const mx = x.L && !x.p2 ? 0 : 0; mark(x, ok, false, ok ? null : x.k === "type" ? gradeText("the", x.acc).diff : null);
+      const g0 = x.k === "type" && !ok ? Object.assign(gradeText("the", x.acc), { ans: "the" }) : null; mark(x, ok, false, g0 && g0.diff, g0);
+      if (x.test && ss.t && !x.tp) no("시험 영역", x.type); if (S.log.some(e => !KIND[e.k])) no("막힌 곳", "모르는 종류");
     }
     next2();
   }
@@ -105,10 +117,16 @@ function checkPlan() {
 for (const r of [1, 0.85, 0.5, 0]) { // 네 가지 실력으로 10개 방과 주간 시험을 날마다
   S = fresh(); let day = 0; const load1 = []; while (nextItem() && day < 40) { const n = nextItem(), rp = checkPlan(); load1.push(`${rp.due}개/${rp.min}분${rp.left ? "+" + rp.left : ""}`); run(n.k === "L" ? "lesson" : "week", n.id, r, r === 0.85 && (n.id === 1 || n.id === 7) ? `문제 구성 ${n.k}${n.id}` : ""); if (n.k === "L" && !S.done[n.id]) no("돌려 보기", `${n.id}호가 안 끝남 (정답률 ${r})`); day++; fwd(1); }
   info.push(`정답률 ${r}: ${day}일, 날마다 복습 ${load1.join(" ")}, 카드 ${Object.keys(S.cards).length}, 다시 본 시험 ${Object.values(S.done).map(d => d.try).join("")}`);
-  for (let i = 0; i < 6; i++) { run("mix", 0, r); fwd(2); if (dueKeys().length) run("review", 0, r); }
-  for (const f of [homeHTML, wordsHTML, storiesHTML, mapHTML, setHTML, () => roomHTML(3), () => roomHTML(40), () => storyHTML(2)]) { const h = f(); { const dv = document.createElement("div"); dv.innerHTML = h; dv.querySelectorAll("[data-say]").forEach(b => heard(b.dataset.say, b.dataset.who)); dv.querySelectorAll("[data-w]").forEach(b => heard(wordForm(b.dataset.w))); }
+  for (let i = 0; i < 6; i++) { run("mix", 0, r); fwd(2); if (dueKeys().length) run("review", 0, r); if (weakQs(1).length) run("fix", 0, r); }
+  const lg = S.log.length, fx = S.fixed; if (r < 1 && !lg) no("막힌 곳", "틀렸는데 기록이 없음"); if (S.picks < 10 && !Object.keys(S.tr).length) no("특성", `고를 기회 ${S.picks}번`);
+  S.log.forEach(e => { const q = logQ(e); if (!q) no("막힌 곳", "문제를 못 만듦 " + e.key); });
+  { let n = 0; while (S.picks && S.offer && n++ < 60) { if (S.offer.length > 3 || uniq(S.offer).length !== S.offer.length) no("특성", "보기 이상"); takeTrait(S.offer[0]); } for (const k in S.tr) if (S.tr[k] > TRAITS[k].max) no("특성", k + " 넘침"); info.push(`정답률 ${r}: 막힌 곳 ${lg}개 남음, ${fx}개 뚫음, 특성 ${JSON.stringify(S.tr)}`); }
+  { let n = 0; while (lg && S.log.length && n++ < 120) { fwd(1); if (weakQs(1).length) run("fix", 0, 1); } if (S.log.length) no("막힌 곳", `다 맞혀도 ${S.log.length}개가 안 사라짐 ${S.log.slice(0, 3).map(e => e.key)}`); }
+  Object.keys(TRAITS).forEach(k => { S.tr[k] = TRAITS[k].max; }); S.done[10].at = addDays(today(), -9); delete S.done[10]; run("lesson", 10, 0.7);
+  S.log.push({ key: "w:key", n: 2, k: "word", ok: 1, at: today(), last: "", ans: "kye", w: "key", L: 2 }); S.ask.push({ at: today(), q: "q", ko: "뜻", en: "It is a key.", ans: "It key" });
+  for (const f of [homeHTML, wordsHTML, storiesHTML, mapHTML, setHTML, notesHTML, traitHTML, whyHTML, endHTML, ...DIARY.map((_, i) => () => diaryHTML(i + 1)), () => roomHTML(1), () => roomHTML(5), () => roomHTML(10), () => roomHTML(3), () => roomHTML(40), () => storyHTML(2)]) { const h = f(); { const dv = document.createElement("div"); dv.innerHTML = h; dv.querySelectorAll("[data-say]").forEach(b => heard(b.dataset.say, b.dataset.who)); dv.querySelectorAll("[data-w]").forEach(b => heard(wordForm(b.dataset.w))); }
     if (/undefined|NaN|\[object/.test(h)) no("화면", h.match(/.{40}(undefined|NaN|\[object).{20}/s)?.[0]); }
 }
 S = fresh(); run("skip", 1, 1); if (!S.done[1] || !S.done[1].skip) no("바로 시험", "통과가 안 됨"); run("skip", 2, 0); if (!S.done[2] || S.done[2].skip) no("바로 시험", "떨어진 뒤 수업으로 안 이어짐");
 { S = fresh(); const h = homeHTML(); if (!/첫 방 시작하기/.test(h)) no("첫 화면", "첫 시작 단추 없음"); if ((hotelSVG().match(/class="win/g) || []).length !== 60) no("호텔", "창문 60개 아님"); }
-document.getElementById("out").textContent = `문제 ${bad.length}건, 돌려 본 화면 ${steps}개\n` + uniq(bad).slice(0, 120).join("\n") + "\n--- 참고\n" + info.join("\n") + "\n녹음할 소리 " + CL.size + "개\nEND";
+if (!ERR.length) document.getElementById("out").textContent = `문제 ${bad.length}건, 돌려 본 화면 ${steps}개\n` + uniq(bad).slice(0, 120).join("\n") + "\n--- 참고\n" + info.join("\n") + "\n녹음할 소리 " + CL.size + "개\nEND";

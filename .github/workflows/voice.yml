@@ -2,7 +2,7 @@ name: voice
 on:
   push:
     branches: [main]
-    paths: ["data/w*.js", "tools/**", "js/cliplist.js", "js/audio.js", ".github/workflows/voice.yml"]
+    paths: ["data/w*.js", "data/plus.js", "tools/**", "js/cliplist.js", "js/audio.js", "js/me.js", ".github/workflows/voice.yml"]
   workflow_dispatch:
 permissions:
   contents: read

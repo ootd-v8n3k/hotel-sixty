@@ -18,8 +18,9 @@ const strip = s => s.replace(/[.?!,]+$/g, "");
 
 // ── 단어 ──
 function wordRivals(e, max, n = 3, by = "ko") {
-  const L = [...LEX.values()].filter(x => x.L <= max && x.w !== e.w && x.ko !== e.ko);
-  const near = x => (x.pos === e.pos ? 0 : 2) + (x.L === e.L ? 0 : 0.5) + (by === "w" ? edit(lc(x.w), lc(e.w)) / 6 : 0) + Math.random();
+  const tw = twinsOf(e.w), both = x => (S.cards["w:" + lc(x.w)]?.lv || 0) >= 2 && (S.cards["w:" + lc(e.w)]?.lv || 0) >= 2; // 헷갈리는 짝은 둘 다 익숙해진 뒤에만 나란히 세움
+  const L = [...LEX.values()].filter(x => x.L <= max && x.w !== e.w && x.ko !== e.ko && (!tw.includes(lc(x.w)) || both(x)));
+  const near = x => (tw.includes(lc(x.w)) ? -3 : 0) + (x.pos === e.pos ? 0 : 2) + (x.L === e.L ? 0 : 0.5) + (by === "w" ? edit(lc(x.w), lc(e.w)) / 6 : 0) + Math.random();
   const out = []; for (const x of L.sort((a, b) => near(a) - near(b))) { if (!out.some(y => y.ko === x.ko)) out.push(x); if (out.length >= n) break; }
   return out;
 }
@@ -82,6 +83,11 @@ const fixPick = (L, i) => {
   const opts = shuffle([{ t: good, en: true, why: "", good: 1 }, { t: bad, en: true, why }, ...(other ? [{ t: other[0], en: true, why: other[2] }] : [])]);
   return { k: "choice", type: "맞는 문장 고르기", ask: "이 뜻에 맞게 바르게 쓴 문장은?", ko, o: opts, a: opts.findIndex(x => x.good), en: good, koA: ko, sid: `f${L.id}-${i}`, L: L.id };
 };
+// 갈라 보기: 헷갈리는 둘 중 하나를 빠르게 고름
+const fill = (t, w) => { w = w[0] === "(" ? "" : w; const s = t.replace(/(\S?)-?___/, (_, c) => c + (w[0] === "-" ? w.slice(1) : w)).replace(/\s+/g, " ").trim(); return s[0].toUpperCase() + s.slice(1); };
+const pairQ = (L, i) => { const p = L.pair, [t, ko, a, why] = p.it[i], cased = w => (/^___/.test(t) ? w[0].toUpperCase() + w.slice(1) : /^[A-Z][a-z]+$/.test(w) ? lc(w) : w), O = [p.A, p.B].map(x => cased(x[0])); return { k: "choice", type: "갈라 보기", ask: p.h, gap: t, ko, o: O.map(w => ({ t: w, en: true, why })), a, en: fill(t, O[a]), sid: `p${L.id}-${i}`, L: L.id, one1: 1, pair: 1 }; };
+// 토익에서는 이렇게
+const toeicQ = L => { const T = L.toeic, order = shuffle(T.o); return { k: "choice", type: "토익에서는 이렇게 나와", pre: T.p, ask: "빈칸에 알맞은 말은?", gap: T.q, o: order.map(x => ({ t: x[0], en: true, why: x[1] })), a: order.indexOf(T.o[0]), en: fill(T.q, T.o[0][0]), koA: T.ko, noKo: 1, ko: T.ko, sid: `t${L.id}-0`, L: L.id }; };
 const storyQ = (L, i) => { const s = L.story.q[i], order = shuffle(s.o); return { k: "choice", type: "이야기 확인", ask: s.q, o: order.map(x => ({ t: x[0], why: x[1] })), a: order.indexOf(s.o[s.a]), story: L.id, line: s.line, L: L.id }; };
 const ruleKey = id => "r:" + id;
 // 규칙 복습 문제 n개 (처음 보는 것 먼저)
@@ -109,6 +115,7 @@ const STEPS = {
   skip: { name: "바로 시험", what: "아는 방이면 시험만 보고 통과" },
   mix: { name: "섞어 풀기", what: "지금까지 배운 것 섞어서" },
   week: { name: "주간 시험", what: "이번 주에 배운 것 섞어서" },
+  fix: { name: "막힌 곳", what: "틀렸거나 헷갈렸던 것만 다시" },
 };
 const lessonSteps = L => [...(dueKeys().length ? ["review"] : []), "intro", "words", "rule", "apply", "listen", "story", "test"];
 // ── 복습 고르기: 문장 하나로 잊을 때가 된 단어를 여럿 함께 물음 ──
@@ -150,7 +157,8 @@ function buildStep(name, ss) {
     case "rule": return [{ k: "note", h: "오늘의 규칙", p: `이미 아는 규칙인지 세 문제로 확인할게. 다 맞으면 설명을 짧게 줄여 줄게. 처음 보는 거면 '모르겠어'를 눌러. 바로 다음에 배워.` }, ...[0, 1, 2].map(i => Object.assign(gapQ(L, "gap", i), { rulecheck: 1, type: "아는 규칙인지 확인", o: undefined }, dkify(gapQ(L, "gap", i))))];
     case "apply": return buildApply(L);
     case "listen": return buildListen(L);
-    case "story": return [{ k: "read", L: L.id, mode: "main" }, ...L.story.q.map((_, i) => storyQ(L, i)), { k: "gain", L: L.id }];
+    case "story": return [{ k: "read", L: L.id, mode: "main" }, ...L.story.q.map((_, i) => storyQ(L, i)), ...echoQs(), { k: "gain", L: L.id }];
+    case "fix": return shuffle(weakQs(10));
     case "test": return buildTest(L, (ss.try || 0) + (S.skip[L.id] ? 1 : 0));
     case "relearn": return buildRelearn(L, ss.wrong || []);
     case "mix": return buildMix();
@@ -164,11 +172,11 @@ const miniQ = s => { const o = shuffle(s.o); return { ask: s.q, o: o.map(x => ({
 // 규칙 설명 화면들 (미리 푼 세 문제를 다 맞으면 헷갈리기 쉬운 것과 정리만)
 function ruleScreens(L, known) {
   const out = []; if (!known) { if (L.rule.see) out.push({ k: "see", L: L.id, qq: miniQ(L.rule.see) }); L.rule.steps.forEach((s, i) => out.push({ k: "rule", L: L.id, i, qq: miniQ(s.q) })); }
-  out.push({ k: "exc", L: L.id }, { k: "sum", L: L.id }); return out;
+  out.push({ k: "exc", L: L.id }, ...shuffle(L.pair.it.map((_, i) => i)).map(i => pairQ(L, i)), { k: "sum", L: L.id, own: 1, qq: miniQ({ q: "네 말로 하면 어느 쪽이야?", o: L.own, a: 0 }) }); return out;
 }
 // 새 단어 배우기: 3개씩 묶어 소개 → 뜻 → 듣기 → 쓰기
 function wordDrill(ws, L) {
-  const out = []; for (let i = 0; i < ws.length; i += 3) {
+  ws = apart(ws); const out = []; for (let i = 0; i < ws.length; i += 3) {
     const g = ws.slice(i, i + 3); g.forEach(w => out.push({ k: "teach", w }));
     shuffle(g).forEach(w => out.push(wMean(w, { max: L.id, hide: canSound() && Math.random() < 0.6 })));
     shuffle(g).forEach(w => out.push(wType(w, { hint: true })));
@@ -186,8 +194,8 @@ function mixOld(id, n) { // 앞에서 배운 규칙 섞기
 function buildApply(L) {
   const s = bySeen(sentOf(L, "s")), g = L.gap.map((_, i) => i).slice(3), f = shuffle(L.fix.map((_, i) => i));
   const first = [...g.map(i => gapQ(L, "gap", i)), sOrder(s[0]), sOrder(s[1], {}), fixPick(L, f[0])]; // 오늘 규칙만 이어서
-  const mix = shuffle([sOrder(s[2]), sType(s[3]), sType(s[4]), sType(s[5]), sType(s[6]), fixQ(L, f[1]), fixQ(L, f[2 % f.length]), ...mixOld(L.id, 4)]); // 그다음 앞의 규칙과 섞어서
-  return [...first, ...mix];
+  const weak = weakQs(3), mix = shuffle([sOrder(s[2]), sType(s[3]), sType(s[4]), sType(s[5]), fixQ(L, f[1]), fixQ(L, f[2 % f.length]), ...varyQs(L.id, 3), ...weak, ...mixOld(L.id, Math.max(1, 4 - weak.length))]); // 그다음 앞의 규칙, 막혔던 곳과 섞어서
+  return [...first, ...mix, ...varyQs(L.id, tr("bold"), 1), toeicQ(L)];
 }
 function buildListen(L) {
   const s = bySeen(sentOf(L, "s").slice()), e = shuffle(exOf(L)), short = [...s, ...e].filter(x => toks(x.en).length <= 5), used = new Set();
@@ -203,11 +211,11 @@ function buildTest(L, n) { // n: 몇 번째 시험인지. 시험마다 다른 �
   const T = sentOf(L, "test"), at = k => T[(n * 6 + k) % T.length], W = shuffle(L.words.map(a => a[0])), g = L.tgap.map((_, i) => i), G = [0, 1, 2].map(k => g[(n * 3 + k) % g.length]);
   const kinds = n % 2 ? [sType, x => sMean(x, { hide: true, max: L.id }), sType, sOrder, sType, sDict] : [sOrder, sType, x => sMean(x, { hide: true, max: L.id }), sType, sDict, sType];
   const Q = [...W.slice(0, 4).map((w, i) => (i % 2 && canSound() ? wType(w, { dict: true }) : wType(w))), ...G.map(i => gapQ(L, "tgap", i)), ...kinds.map((f, k) => f(at(k)))];
-  return shuffle(Q).map(q => Object.assign(q, { test: 1 }));
+  return shuffle(Q).map(q => Object.assign(q, { test: 1, tp: q.w ? "단어" : q.hide ? "듣기" : q.gap ? "빈칸" : "문장" }));
 }
 function buildSkipTest(L) { // 바로 시험: 단어는 넷 더, 문장은 쓰기 위주
   const Q = buildTest(L, 0), have = new Set(Q.filter(q => q.w).map(q => q.w)); const more = shuffle(L.words.map(a => a[0]).filter(w => !have.has(w))).slice(0, 4).map(w => wType(w));
-  return shuffle([...Q, ...more, fixQ(L, 0)]).map(q => Object.assign(q, { test: 1 }));
+  return shuffle([...Q, ...more, fixQ(L, 0)]).map(q => Object.assign(q, { test: 1, tp: q.tp || (q.w ? "단어" : "문장") }));
 }
 function buildWeek(W) {
   const out = []; const T = W.lessons.flatMap(id => bySeen(sentOf(H.lessons[id], "test")).slice(0, 2)); const sh = shuffle(T);
@@ -228,4 +236,5 @@ function buildRelearn(L, wrong) {
   shuffle(ws).forEach(w => out.push(Object.assign(wType(w), { drill: 1 })));
   return out;
 }
-const buildMix = () => { const max = openTo(); const ids = lessonIds().filter(i => i <= max); const s = bySeen(allSents(max)).slice(0, 8); return shuffle([...s.slice(0, 5).map(sType), ...s.slice(5, 8).map(x => (canSound() ? sDict(x) : sOrder(x))), ...pick(ids, 2).map(id => fixQ(H.lessons[id], Math.floor(Math.random() * H.lessons[id].fix.length)))]); };
+// 섞어 풀기: 막혔던 것 최대 셋, 나머지는 받아쓰기, 고치기, 한 군데 바꾸기, 영어로 쓰기
+const buildMix = () => { const max = openTo(), ids = lessonIds().filter(i => i <= max), wk = weakQs(3), s = bySeen(allSents(max)).slice(0, 6), v = pick(ids, 2).flatMap(id => varyQs(id, 1)); return shuffle([...wk, ...v, ...pick(ids, 1).map(id => fixQ(H.lessons[id], Math.floor(Math.random() * H.lessons[id].fix.length))), ...s.slice(0, 3).map(x => (canSound() ? sDict(x) : sOrder(x))), ...s.slice(3, 7 - wk.length).map(sType)]).slice(0, 10); };

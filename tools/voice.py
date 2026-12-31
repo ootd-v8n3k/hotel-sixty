@@ -14,6 +14,12 @@ SAY = {
     "a": "[a](/ə/)", "an": "[an](/ˈæn/)", "live": "[live](/lˈɪv/)", "lives": "[lives](/lˈɪvz/)",
     "read": "[read](/ɹˈid/)", "I": "[I](/ˈI/)", "the": "[the](/ðə/)", "to": "[to](/tˈu/)",
 }
+# 이름은 준(June과 같은 소리)으로 읽게 함. 그냥 두면 '존'처럼 들림
+NAMES = {"Jun": "[Jun](/ʤˈun/)"}
+# 단어 하나만 읽은 소리가 다르게 들리면 차례로 시도하는 다른 목소리
+SPARE = ["af_bella", "am_michael", "bf_emma", "af_nicole", "bm_george"]
+# 소리가 같은 단어. 받아 적은 글이 이쪽으로 나와도 맞는 소리임
+SAME = [{"two", "to", "too"}, {"no", "know"}, {"right", "write"}, {"here", "hear"}, {"see", "sea", "c"}, {"read", "reed"}, {"there", "their", "they're"}, {"i", "eye"}, {"are", "r"}, {"you", "u"}, {"why", "y"}, {"an", "ann"}, {"him", "hymn"}, {"your", "you're"}, {"or", "oar"}, {"in", "inn"}]
 # 받아 적은 글과 비교할 때 같은 것으로 보는 말
 NUM = {"0": "zero", "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "60": "sixty"}
 
@@ -22,7 +28,15 @@ def norm(s):
     s = s.lower().replace("’", "'").replace("mr.", "mister").replace("mr ", "mister ")
     s = re.sub(r"\d+", lambda m: NUM.get(m.group(), m.group()), s)
     s = re.sub(r"\b(okay|ok)\b", "okay", s)
+    s = re.sub(r"\b(june|joon|june's)\b", "jun", s)
+    s = re.sub(r"\b(meena|mena|minna)\b", "mina", s)
+    s = re.sub(r"\b(zora|sorra)\b", "sora", s)
     return re.sub(r"[^a-z']+", " ", s).split()
+
+
+def matches(heard, text):
+    a, b = norm(heard), norm(text)
+    return a == b or (len(a) == len(b) == 1 and any(a[0] in g and b[0] in g for g in SAME))
 
 
 def tidy(x):
@@ -76,14 +90,18 @@ def record(job, shard, shards, new):
         text, voice = c["t"], job["voices"][c["who"]]
         word = len(text.split()) == 1 and not re.search(r"[.?!]$", text)
         best, first = None, ""
-        for speed in ((0.85, 0.75, 0.95) if word else (0.92, 0.85, 1.0)):
-            x = speak(SAY.get(text, text) + ("." if word else ""), voice, speed)
+        tries = [(voice, s) for s in ((0.85, 0.75, 0.95) if word else (0.92, 0.85, 1.0))]
+        if word and not c["who"]:
+            tries += [(v, 0.85) for v in SPARE]
+        say = SAY.get(text) or re.sub(r"\bJun\b", NAMES["Jun"], text)
+        for voice, speed in tries:
+            x = speak(say + ("." if word else ""), voice, speed)
             if x is None:
                 continue
             heard = hear(x)
             if best is None:
                 best, first = x, heard
-            if norm(heard) == norm(text):
+            if matches(heard, text):
                 best = x
                 break
         else:
