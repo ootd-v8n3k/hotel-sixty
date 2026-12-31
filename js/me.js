@@ -81,7 +81,7 @@ function noteMiss(x, kinds, ans) {
 }
 function noteHit(x) {
   const i = S.log.findIndex(a => a.key === logKey(x)), e = S.log[i]; if (!e || e.at >= today() || e.last === today()) return;
-  e.last = today(); if (++e.ok >= 2) { S.log.splice(i, 1); S.fixed++; }
+  e.last = today(); if (++e.ok >= 2) { S.log.splice(i, 1); S.fixed++; S.past.push({ t: e.w || e.en, k: e.k, n: e.n, L: e.L, ans: e.ans, at: today() }); if (S.past.length > 200) S.past.shift(); }
 }
 const kindOf = (x, g) => (x.k === "choice" ? (x.lg ? ["read"] : x.hide ? ["hear"] : x.w ? ["mean"] : ["pair"]) : g && g.giveup ? ["blank"] : x.one ? (x.play && x.hide ? ["hear"] : g && g.typo ? ["spell"] : ["word"]) : g && g.kinds && g.kinds.length ? g.kinds : ["order"]);
 // 막힌 곳에서 문제를 다시 만듦. 한 번 맞힌 것은 같은 방의 다른 문장으로 바꿔서 물음
@@ -135,7 +135,7 @@ function notesHTML() {
     : `${T.length ? `<section class="sec first"><h2>요즘 가장 많이 놓치는 건 '${KIND[T[0][0]][0]}'</h2><p class="body">${KIND[T[0][0]][1]}</p><ul class="bars wide">${T.slice(0, 5).map(([k, n]) => `<li><span>${KIND[k][0]}</span><i style="--p:${Math.round(n / max * 100)}%"></i><b>${n}번</b></li>`).join("")}</ul></section>` : ""}
       <section class="sec"><h2>막힌 문제 ${open.length}개</h2><p class="body">따로 찾아서 할 필요는 없어. 수업의 적용 단계와 섞어 풀기에 두세 개씩 저절로 섞여 나와. 다른 날 두 번 맞히면 여기서 사라져.</p>${ready ? `<div class="more"><button class="btn main" data-act="start" data-k="fix">지금 ${ready}개 다시 풀기</button></div>` : `<p class="sub">오늘 막힌 건 내일부터 다시 풀 수 있어. 하루는 지나야 진짜 아는지 알 수 있거든.</p>`}<ul class="log">${open.slice(0, 60).map(row).join("")}</ul></section>`;
   const asks = S.ask.length ? `<section class="sec"><h2>채점이 이상했던 답 ${S.ask.length}개</h2><p class="body">네가 '내 답도 맞지 않아?'를 누른 것들이야. 복사해서 Claude에게 붙여 넣으면 확인하고 고쳐 줘.</p><textarea class="asks" id="asks" readonly rows="${Math.min(10, S.ask.length * 2 + 1)}">${esc(S.ask.map(a => `[${a.at}] ${a.ko || a.q}\n내 답: ${a.ans} / 앱의 정답: ${a.en}`).join("\n"))}</textarea><div class="more"><button class="btn" data-act="copyasks">복사하기</button><button class="btn" data-act="clearasks">목록 비우기</button></div><p class="msg" id="smsg"></p></section>` : "";
-  return page("막힌 곳", body + asks, S.fixed ? `지금까지 ${S.fixed}개를 뚫었어.` : "");
+  return page("막힌 곳", body + asksHTML() + asks, S.fixed ? `지금까지 ${S.fixed}개를 뚫었어.` : "");
 }
 
 // ── 그림 ──

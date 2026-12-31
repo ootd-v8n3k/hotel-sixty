@@ -72,7 +72,7 @@ function gloss(t) {
 
 // ───────── 저장 ─────────
 const KEY = "hotel60.v1";
-const fresh = () => ({ v: 1, start: today(), cards: {}, done: {}, week: {}, days: {}, seen: {}, sess: null, hold: null, backupAt: null, streakBest: 0, skip: {}, wg: {}, log: [], err: {}, ask: [], fixed: 0, tr: {}, picks: 0, offer: null, set: { auto: 1, pace: "auto", exam: null, fs: 1 }, t: 0 });
+const fresh = () => ({ v: 1, start: today(), cards: {}, done: {}, week: {}, days: {}, seen: {}, sess: null, hold: null, backupAt: null, streakBest: 0, skip: {}, wg: {}, log: [], err: {}, ask: [], fixed: 0, qs: [], look: {}, rm: {}, past: [], tr: {}, picks: 0, offer: null, set: { auto: 1, pace: "auto", exam: null, fs: 1 }, t: 0 });
 let S = fresh();
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
 function normalize(o) {
@@ -83,7 +83,7 @@ function normalize(o) {
 }
 let saveFail = false;
 function load() { try { const r = localStorage.getItem(KEY); S = normalize(r ? JSON.parse(r) : null); } catch (e) { S = fresh(); } }
-function save() { S.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); saveFail = false; } catch (e) { saveFail = true; } }
+function save() { S.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); saveFail = false; } catch (e) { saveFail = true; } if (typeof fileSoon === "function") fileSoon(); }
 const dayRec = (d = today()) => S.days[d] || (S.days[d] = { sec: 0, q: 0, ok: 0 });
 
 // ───────── 복습 간격 (FSRS 6 기본값, 기억 확률 90%가 되는 날에 다시 물음) ─────────

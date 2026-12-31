@@ -94,8 +94,8 @@ function homeHTML() {
     const L = H.lessons[nx.id], first = !Object.keys(S.done).length;
     p = `<p class="room">${L.id}호</p><h1>${esc(L.t)}</h1><p class="lead">${esc(L.can)}${first ? " 끝까지 하면 첫 번째 창문에 불이 켜져." : ""}</p>${rowsHTML(planRows(L))}<button class="btn main xl" data-act="start" data-k="lesson" data-id="${L.id}">${first ? "첫 방 시작하기" : "오늘 수업 시작"} <small>${totMin(planRows(L))}분쯤</small></button><button class="link" data-act="start" data-k="skip" data-id="${L.id}">이미 아는 내용이면 시험부터 보기</button>`;
   }
-  const nudge = Object.keys(S.cards).length >= 40 && (!S.backupAt || between(S.backupAt, today()) > 14);
-  return `<div class="home"><div class="scenery">${hotelSVG()}</div><div class="side"><nav class="nav"><a href="#words">단어장</a><a href="#stories">이야기</a><a href="#notes">막힌 곳${S.log.length ? ` ${S.log.length}` : ""}</a><a href="#trait">특성</a><a href="#map">2년 지도</a><a href="#set">설정</a></nav><section class="today">${p}</section>${S.picks && S.offer ? `<p class="nudge"><a href="#trait"><b>특성을 하나 고를 수 있어</b></a></p>` : ""}${nudge ? `<p class="nudge">기록은 이 컴퓨터의 이 브라우저에만 있어. <button class="link" data-act="export">백업 파일 받아 두기</button></p>` : ""}${saveFail ? `<p class="nudge">저장이 안 되고 있어. 브라우저의 저장 공간을 확인해 줘.</p>` : ""}</div><footer class="ground">${weekStrip()}<p class="nums">${st.all ? `배운 단어 <b>${st.all}</b>개, 그중 오래 기억하는 단어 <b>${st.long}</b>개${planLine() ? `. <a href="#map">${planLine()}</a>` : ""}` : "목표는 2028년 말 토익 600점. 오늘이 첫날이야."}</p></footer></div>`;
+  const nudge = !canFile() && Object.keys(S.cards).length >= 40 && (!S.backupAt || between(S.backupAt, today()) > 14);
+  return `<div class="home"><div class="scenery">${hotelSVG()}</div><div class="side"><nav class="nav"><a href="#words">단어장</a><a href="#stories">이야기</a><a href="#notes">막힌 곳${S.log.length ? ` ${S.log.length}` : ""}</a><a href="#trait">특성</a><a href="#map">2년 지도</a><a href="#set">설정</a></nav><section class="today">${p}</section>${S.picks && S.offer ? `<p class="nudge"><a href="#trait"><b>특성을 하나 고를 수 있어</b></a></p>` : ""}${nudge ? `<p class="nudge">기록은 이 컴퓨터의 이 브라우저에만 있어. <button class="link" data-act="export">백업 파일 받아 두기</button></p>` : ""}${fileNudge()}${saveFail ? `<p class="nudge">저장이 안 되고 있어. 브라우저의 저장 공간을 확인해 줘.</p>` : ""}</div><footer class="ground">${weekStrip()}<p class="nums">${st.all ? `배운 단어 <b>${st.all}</b>개, 그중 오래 기억하는 단어 <b>${st.long}</b>개${planLine() ? `. <a href="#map">${planLine()}</a>` : ""}` : "목표는 2028년 말 토익 600점. 오늘이 첫날이야."}</p></footer></div>`;
 }
 
 // ───────── 끝 화면 ─────────
@@ -153,7 +153,7 @@ const setHTML = () => page("설정", `<section class="sec"><h2>소리</h2><label
   <section class="sec"><h2>글자 크기</h2><div class="seg">${[[1, "보통"], [1.15, "크게"], [1.3, "아주 크게"]].map(([k, t]) => `<button class="btn${S.set.fs === k ? " main" : ""}" data-act="fs" data-n="${k}">${t}</button>`).join("")}</div></section>
   <section class="sec"><h2>공부량</h2><p class="body">지금은 <b>${pace().name}</b> 공부량이야. ${pace().what}.</p><div class="seg">${[["auto", "자동"], ["vac", "방학"], ["term", "학기"]].map(([k, t]) => `<button class="btn${S.set.pace === k ? " main" : ""}" data-act="pace" data-n="${k}">${t}</button>`).join("")}</div><p class="body">자동으로 두면 12월 22일부터 2월까지와 6월 22일부터 8월까지를 방학으로 봐. 방학에 더 하는 몫이 시험 기간에 쉬는 몫을 채워 줘.</p>
     <h3>시험 기간</h3>${inExam(today()) ? `<p class="body">${fmtDay(S.set.exam[1])}까지 새 방을 쉬고 복습만 해. 그다음 날 저절로 돌아와.</p><div class="seg"><button class="btn main" data-act="exam" data-n="0">시험이 끝났어</button></div>` : `<p class="body">시작하면 새 방을 쉬고, 잊을 때가 된 것만 하루 10분씩 일주일에 3일 복습해. 기간이 끝나면 저절로 원래대로 돌아와.</p>${S.set.exam && S.set.exam[0] > today() ? `<p class="body"><b>${fmtDay(S.set.exam[0])}부터 ${fmtDay(S.set.exam[1])}까지</b>로 정해 뒀어. 그날이 되면 저절로 바뀌어.</p><div class="seg"><button class="btn" data-act="exoff">정한 기간 지우기</button></div>` : `<div class="seg">${[1, 2, 3].map(n => `<button class="btn" data-act="exam" data-n="${n}">오늘부터 ${n}주</button>`).join("")}</div><div class="seg dates"><label>시작 <input type="date" id="ex0" min="${today()}"></label><label>끝 <input type="date" id="ex1" min="${today()}"></label><button class="btn" data-act="exset">이 날짜로 정하기</button></div><p class="msg" id="exmsg"></p>`}`}</section>
-  <section class="sec"><h2>백업</h2><p class="body">기록은 이 컴퓨터의 이 브라우저에만 저장돼. 인터넷 사용 기록을 지우거나 컴퓨터를 바꾸면 사라지니까 가끔 파일로 받아 둬.${S.backupAt ? ` 마지막 백업은 ${fmtDay(S.backupAt)}이야.` : ""}</p><div class="more"><button class="btn main" data-act="export">백업 파일 받기</button><label class="btn">백업 파일 불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div><p class="msg" id="smsg"></p></section>
+  <section class="sec"><h2>백업</h2><p class="body">기록은 이 컴퓨터의 이 브라우저에 저장돼. 인터넷 사용 기록을 지우거나 컴퓨터를 바꾸면 사라지니까 파일로도 남겨 둬.${S.backupAt ? ` 마지막 백업은 ${fmtDay(S.backupAt)}이야.` : ""}</p>${fileHTML()}<div class="more"><button class="btn main" data-act="export">백업 파일 받기</button><label class="btn">백업 파일 불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div><p class="msg" id="smsg"></p></section>
   <section class="sec"><h2>키보드</h2><p class="body">보기 고르기는 숫자 키, 확인과 다음은 Enter, 다시 듣기는 Space(글을 쓰는 중에는 Shift+Space), 맞혔는데 헷갈렸을 때는 H야. 한글 자판으로 쳐도 영어로 바꿔서 채점해.</p></section>
   <section class="sec"><h2>이 앱이 공부시키는 방식</h2><p class="body">왜 며칠 뒤에 다시 묻는지, 왜 섞어서 푸는지 연구 결과와 함께 적어 뒀어. <a href="#why">왜 이렇게 공부하나</a></p></section>
   <section class="sec"><h2>처음부터 다시</h2><p class="body">모든 기록을 지우고 1호부터 시작해. 되돌릴 수 없으니 먼저 백업 파일을 받아 둬. 정말 지우려면 아래 칸에 '처음부터'라고 쓰고 단추를 눌러.</p><div class="more"><input id="rz" class="find" aria-label="확인 문구"><button class="btn" data-act="reset">기록 지우기</button></div><p class="msg" id="rzmsg"></p></section>`);
@@ -174,7 +174,7 @@ function hidePop() { const p = $("#pop"); if (p) p.hidden = true; }
 function showPop(el) {
   const g = gloss(el.dataset.w); if (!g) return; const p = $("#pop"); p.innerHTML = `<b class="en">${esc(g.w)}</b> ${g.read ? `<i>${esc(g.read)}</i>` : ""}<p>${esc(g.ko)}</p>${g.form ? `<p class="fm">${enMix(g.form)}</p>` : ""}${LEX.get(g.base) ? `<p class="px"><span class="en">${esc(LEX.get(g.base).ex)}</span><br>${esc(LEX.get(g.base).exko)}</p>` : ""}`; p.hidden = false;
   const r = el.getBoundingClientRect(), { width: w, height: h } = p.getBoundingClientRect(), z = S.set.fs || 1; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) / z + "px"; p.style.top = (r.bottom + h + 12 > innerHeight ? r.top - h - 8 : r.bottom + 8) / z + "px";
-  say(wordForm(el.dataset.w)); if (g.base) { if (ss && LEX.get(g.base)?.L === ss.L) ss.soft[LEX.get(g.base).w] = 1; else bringForward("w:" + g.base); save(); }
+  say(wordForm(el.dataset.w)); if (g.base) { recLook(g.base); if (ss && LEX.get(g.base)?.L === ss.L) ss.soft[LEX.get(g.base).w] = 1; else bringForward("w:" + g.base); save(); }
 }
 
 // ───────── 백업 ─────────
@@ -201,6 +201,7 @@ const ACT = {
   askme: b => { const x = cur(); if (!V.done || V.asked || !x.acc) return; V.asked = 1; S.ask.push({ at: today(), q: x.gap || x.ask, ko: x.koA || x.ko || "", en: x.en || x.acc[0], ans: V.ans || "" }); if (S.ask.length > 50) S.ask.shift(); save(); b.outerHTML = `<span class="sub">'막힌 곳' 아래에 적어 뒀어. Claude에게 붙여 넣으면 확인해 줘.</span>`; },
   copyasks: async () => { const t = $("#asks"); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand("copy"); } $("#smsg").textContent = "복사했어. Claude 대화창에 붙여 넣으면 돼."; },
   clearasks: () => { S.ask = []; save(); route(); },
+  ask: openAsk, askclose: closeAsk, asksave: saveAsk, askdel: b => { S.qs.splice(+b.dataset.n, 1); save(); route(); }, linkfile: linkFile, allowfile: () => fileAllow(true),
   trait: b => { const k = b.dataset.n, box = b.closest(".pickbox"), was = tr(k); takeTrait(k); if (tr(k) === was) return; if (document.body.className === "v-trait") return route(); const t = TRAITS[k]; box.outerHTML = `<section class="pickbox"><h2>${t.n} ${tr(k)}단계를 얻었어</h2><p>${t.d(tr(k))}.${k === "diary" ? ` <a href="#diary/${tr(k)}">바로 읽기</a>` : ""}${S.picks ? ` <a href="#trait">하나 더 고를 수 있어</a>` : ""}</p></section>`; if (k === "lamp") { const g = $(".hotel"); if (g) g.outerHTML = hotelSVG(); } },
   saydiary: b => { const d = DIARY[+b.dataset.n - 1]; say(d.lines.map(a => [a[0], "Mina"]), { btn: b, pause: 500, onLine: n => { document.querySelectorAll(".sl.on").forEach(e => e.classList.remove("on")); const e = $(`.sl[data-n="${n}"]`); if (e) e.classList.add("on"); } }); },
   fs: b => { S.set.fs = +b.dataset.n; save(); route(); },
@@ -218,7 +219,7 @@ const ACT = {
 };
 document.addEventListener("click", e => {
   const w = e.target.closest(".w"); if (w && (document.body.className !== "v-study" || V.done || !["choice", "type", "order"].includes(cur().k))) { e.stopPropagation(); return showPop(w); }
-  hidePop();
+  hidePop(); fileAllow();
   const b = e.target.closest("button, a"); if (!b) return;
   if (b.dataset.say !== undefined && b.classList.contains("snd") && !b.dataset.act) return void say(b.dataset.say, { who: b.dataset.who, btn: b });
   if (b.dataset.act) return ACT[b.dataset.act](b);
@@ -234,7 +235,8 @@ document.addEventListener("input", e => {
 document.addEventListener("compositionend", e => { if (e.target.id === "wf") e.target.dispatchEvent(new Event("input", { bubbles: true })); });
 document.addEventListener("change", e => { if (e.target.id === "imp" && e.target.files[0]) importFile(e.target.files[0]); if (e.target.dataset.set) { S.set[e.target.dataset.set] = e.target.checked ? 1 : 0; save(); } });
 document.addEventListener("keydown", e => {
-  touch(); if (e.key === "Escape") return hidePop();
+  touch(); if (e.target.id === "askt") { if (e.key === "Escape") closeAsk(); else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); saveAsk(); } return; } // 질문을 쓰는 동안에는 공부 단축키를 끔
+  if (e.key === "Escape") return hidePop();
   if (document.body.className !== "v-study" || !ss || e.ctrlKey || e.altKey || e.metaKey) return;
   const x = cur(), inp = e.target.id === "in";
   if ((e.key === "Enter" || e.key === " ") && !V.done && document.activeElement?.matches?.(".opt, .tile")) { e.preventDefault(); if (!e.repeat) document.activeElement.click(); return; } // Tab으로 고른 보기
@@ -267,4 +269,4 @@ setInterval(() => {
 addEventListener("hashchange", route); addEventListener("pagehide", () => ss && save());
 addEventListener("storage", e => { if (e.key === KEY) { load(); ss = S.sess; route(); } }); // 다른 탭에서 바뀌면 맞춤
 buildLex(); load(); ss = S.sess; navigator.storage?.persist?.().catch(() => {});
-if (!window.TESTING) route();
+if (!window.TESTING) { route(); fileInit(); }

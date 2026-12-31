@@ -2,7 +2,7 @@
 // ───────── 공부 화면: 한 번에 하나씩 ─────────
 let ss = null, V = {}; // ss: 진행 중인 공부(저장됨), V: 지금 문제의 화면 상태(저장 안 함)
 const step = () => ss.steps[ss.si];
-const cur = () => ss.Q[ss.qi];
+const cur = () => ss && ss.Q[ss.qi];
 
 // 한글 자판으로 친 영어를 되돌림: ㅑ 므 → i am
 const K_CHO = "r R s e E f a q Q t T d w W c z x v g".split(" "), K_JUNG = "k o i O j p u P h hk ho hl y n nj np nl b m ml l".split(" "), K_JONG = " r R rt s sw sg e f fr fa fq ft fx fv fg a q qt t T d w c z x v g".split(" ");
@@ -84,6 +84,7 @@ function creditWords(x, ok, soft, P) {
 function mark(x, ok, soft, P, g) {
   const n = step(), first = !x.re; x.done = 1;
   if (first && !x.check && !x.rulecheck) { if (!ok || (soft && g && !g.ok)) noteMiss(x, kindOf(x, g), g && g.ans); else noteHit(x); } // 답한 문제를 표시해 두면, 나갔다 와도 같은 문제가 두 번 세어지지 않음
+  if (first && !x.check && !x.rulecheck) recAnswer(x, ok, g);
   if (x.sid && first) markSeen(x.sid);
   if (x.check) return markCheck(x, ok);
   if (x.rulecheck) { if (ok) ss.rc++; if (!ss.Q.slice(ss.qi + 1).some(y => y.rulecheck)) ss.Q.push(...ruleScreens(H.lessons[ss.L], ss.rc === 3)); return save(); }
@@ -128,7 +129,7 @@ function finish() {
   }
   if (paceKey() === "exam") dayRec().fin = 1;
   noteWeek(); S.streakBest = Math.max(S.streakBest, weekChain());
-  dropSess(); save(); go("end");
+  dropSess(); save(); fileWrite(); go("end");
 }
 function finishLesson(L, skip) {
   const bad = new Set((ss.last.wrong || []).filter(x => x.w).map(x => x.w)); let known = 0;
@@ -210,7 +211,7 @@ function renderStudy() {
   const x = cur(); V = { t: Date.now(), done: false, built: [], hint: 0 };
   const names = []; ss.steps.forEach((n, i) => { if (n !== "relearn" && !(n === "test" && names.some(a => a.n === "test"))) names.push({ n, i }); });
   const testI = ss.steps.indexOf("test"), at = i => (step() === "relearn" || (step() === "test" && i === testI) ? i === testI : i === ss.si), past = i => i < ss.si && !at(i);
-  $("#app").innerHTML = `<div class="study"><header class="bar"><button class="link exit" data-act="exit">호텔로</button><ol class="steps">${names.map(a => `<li class="${at(a.i) ? "now" : past(a.i) ? "past" : ""}"><span>${STEPS[a.n].name}</span><i style="--p:${at(a.i) ? stepPct() : past(a.i) ? 100 : 0}%"></i></li>`).join("")}</ol><p class="mins"><b id="mins">${Math.floor(dayRec().sec / 60)}</b>분</p></header><main class="stage" tabindex="-1">${VIEW[x.k](x)}</main><footer class="fb" id="fb" hidden></footer></div>`;
+  $("#app").innerHTML = `<div class="study"><header class="bar"><button class="link exit" data-act="exit">호텔로</button><ol class="steps">${names.map(a => `<li class="${at(a.i) ? "now" : past(a.i) ? "past" : ""}"><span>${STEPS[a.n].name}</span><i style="--p:${at(a.i) ? stepPct() : past(a.i) ? 100 : 0}%"></i></li>`).join("")}</ol><p class="mins"><button class="link" data-act="ask">질문 적기</button><b id="mins">${Math.floor(dayRec().sec / 60)}</b>분</p></header><main class="stage" tabindex="-1">${VIEW[x.k](x)}</main><footer class="fb" id="fb" hidden></footer></div>`;
   window.scrollTo(0, 0);
   if (x.k === "order") drawTiles(); drawOrd(); belowCue();
   const inp = $("#in"); if (inp) inp.focus(); else $(".stage").focus({ preventScroll: true });

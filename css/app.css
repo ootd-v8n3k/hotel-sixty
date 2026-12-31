@@ -90,13 +90,19 @@ a { color: inherit; }
 
 /* 공부 화면 */
 .study { min-height: calc(100vh / var(--z, 1)); display: flex; flex-direction: column; }
-.bar { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; gap: 16px; padding: 12px 28px; background: #fff; border-bottom: 1px solid var(--line); }
+#askbox { zoom: var(--z, 1); position: fixed; right: 24px; top: 70px; z-index: 12; width: 420px; max-width: calc(100vw - 48px); padding: 18px 22px; background: #fff; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 10px 34px rgb(18 48 58 / .22); }
+#askbox h2 { margin: 0 0 6px; font-size: 20px; } #askbox .more { margin: 10px 0; }
+#askbox textarea { width: 100%; padding: 12px 14px; font: 18px/1.6 var(--ko); border: 2px solid var(--line); border-radius: 10px; color: var(--ink); resize: vertical; }
+.log .qt { margin-right: 12px; }
+.toast { position: fixed; right: 24px; top: 70px; z-index: 12; padding: 10px 18px; border-radius: 10px; background: var(--ink); color: #fff; }
+.bar { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 136px 1fr 136px; align-items: center; gap: 16px; padding: 12px 28px; background: #fff; border-bottom: 1px solid var(--line); }
 .steps { display: flex; gap: 8px; max-width: 760px; width: 100%; margin: 0 auto; }
 .steps li { flex: 1; font-size: 15px; color: var(--soft); text-align: center; }
 .steps li i { display: block; height: 6px; margin-top: 4px; background: linear-gradient(90deg, var(--petrol) var(--p), var(--line) var(--p)); }
 .steps li.now { color: var(--ink); font-weight: 750; }
 .steps li.now i { background: linear-gradient(90deg, var(--coral) var(--p), var(--line) var(--p)); }
-.mins { text-align: right; font-variant-numeric: tabular-nums; }
+.mins .link { margin-right: 14px; }
+.mins { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stage { flex: 1; display: flex; justify-content: center; padding: clamp(36px, 8vh, 96px) 24px 60px; outline: none; }
 .card { width: 100%; max-width: 640px; }
 .card.wide { max-width: 760px; }
