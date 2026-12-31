@@ -1,7 +1,6 @@
 받아 적기가 원문과 달랐던 소리 (낱말은 받아 적기가 틀리는 일이 많음)
 cc0c0364	I		Bye!
 e40c292c	a		Bye.
-05f68aa8	He is new.	Woman	He is nude.
 8c18fd03	Many people are in the hotel.	Mr. Han	Many people are in the hotels.
 ef772f79	No. It's Sora.	Jun	Know it's Sora.
 59167492	finish		Vanish
@@ -10,26 +9,18 @@ a1323231	I ask the manager.	Man	I asked the manager.
 d822d4ff	they		They ha-
 61dc9060	Sora? She is a guest here!	Mina	Sora, she's a guest here.
 8248749b	knows		No's
-e40e67d8	Are the boxes big?	Woman	Ah, the box is biggy.
 926b1d8e	Jun is a student.	N	June is a studenta.
-0d3708fc	We are in the room.	Woman	We are in the rooms.
 f94a08cd	keys		It is.
-cea161a8	I do not know the man.	Woman	I do not know the man's.
 01f3bbca	But Mr. Han knows you.	Jun	But Mr. Hand knows you.
-de65c898	Are they at home?	Woman	Are they at homes?
-52287d68	You are new.	Woman	You are newt.
-631b6bdc	I have a room.	Woman	I have a room to-
 20c84989	Sora is here! And we have the letters.	Jun	Sara is here, and we have the letters.
 01c3ac8d	how		Hello
-1a2e4e88	Does Mina know Sora?	Woman	does mean a no-sourer.
 a8aaad31	My friends are guests.	Man	My friends or guests.
 f36fe5d3	she's		as she is.
 2a701b38	My key is here.		Mikey is here.
 978522a1	sleeps		As leaps
 26748c97	Sora... You are late.	Man	SARA YOU ARE LATE
 5f45d449	sees		SCs
-08697120	I am new.	Woman	I am nude.
-2617832c	Mina is new.	Woman	Maina is new.
 6815c86c	key		Okay.
 4384ee5c	Mr. Han knows Daniel!	Jun	Mr. Hand knows Daniel.
 f4b48d8c	her		If I...
+1a2e4e88	Does Mina know Sora?	Woman	does mean a no-sora.
