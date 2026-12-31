@@ -2,15 +2,18 @@ name: voice
 on:
   push:
     branches: [main]
-    paths: ["data/w*.js", "tools/**", "js/cliplist.js", ".github/workflows/voice.yml"]
+    paths: ["data/w*.js", "tools/**", "js/cliplist.js", "js/audio.js", ".github/workflows/voice.yml"]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency: { group: voice, cancel-in-progress: false }
 jobs:
-  voice:
+  record:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,12 +21,29 @@ jobs:
       - name: List the sentences
         run: node tools/list.js > /tmp/clips.json
       - name: Install the voice
+        # 새 torch에는 녹음 프로그램이 쓰는 torch.jit.script가 없어서 판을 고정함
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q "kokoro>=0.9.4" soundfile faster-whisper
+          pip install -q "torch==2.7.1" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "torch==2.7.1" "transformers>=4.57,<5" "kokoro==0.9.4" soundfile faster-whisper
       - name: Record what is missing
-        run: python tools/voice.py /tmp/clips.json
+        run: python tools/voice.py record /tmp/clips.json ${{ matrix.part }} 6 new
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "audio-${{ matrix.part }}", path: new, if-no-files-found: ignore, retention-days: 3 }
+  save:
+    needs: record
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - run: node tools/list.js > /tmp/clips.json
+      - uses: actions/download-artifact@v4
+        with: { pattern: "audio-*", merge-multiple: true, path: new }
+      - run: python3 tools/voice.py save /tmp/clips.json new
       - name: Save the recordings
         run: |
           git config user.name "github-actions[bot]"
