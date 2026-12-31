@@ -72,7 +72,7 @@ function gloss(t) {
 
 // ───────── 저장 ─────────
 const KEY = "hotel60.v1";
-const fresh = () => ({ v: 1, start: today(), cards: {}, done: {}, week: {}, days: {}, seen: {}, sess: null, backupAt: null, streakBest: 0, skip: {}, set: { auto: 1, goal: 5 }, t: 0 });
+const fresh = () => ({ v: 1, start: today(), cards: {}, done: {}, week: {}, days: {}, seen: {}, sess: null, backupAt: null, streakBest: 0, skip: {}, wg: {}, set: { auto: 1, pace: "auto", exam: null }, t: 0 });
 let S = fresh();
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
 function normalize(o) {
@@ -133,12 +133,33 @@ function pathItems() {
 const isDone = p => !!(p.k === "L" ? S.done[p.id] : S.week[p.id]);
 const nextItem = () => pathItems().find(p => !isDone(p)) || null;
 const lastLearned = () => Math.max(0, ...Object.keys(S.done).map(Number));
-const DAY_MIN = 20; // 문제를 이만큼 풀면 공부한 날로 침
-const studyDays = () => Object.keys(S.days).filter(d => S.days[d].q >= DAY_MIN).sort();
-// 일주일에 목표한 날(기본 5일)을 채운 주가 몇 주 이어졌는지. 하루 빠졌다고 끊기지 않게 주 단위로 셈
+const DAY_MIN = 20; // 문제를 이만큼 풀면 공부한 날로 침 (시험 기간에는 복습 한 번을 끝내면 됨)
+const studyDays = () => Object.keys(S.days).filter(d => S.days[d].q >= DAY_MIN || S.days[d].fin).sort();
+
+// ───────── 공부량: 방학에 더 하고 시험 기간에 쉼 ─────────
+// goal 일주일에 며칠, rooms 일주일에 방 몇 개, min 하루 몇 분, rev 복습 한 번에 몇 분.
+// 방학에 더 하는 몫(2년에 방 80개쯤)이 시험 기간에 쉬는 몫과 같게 맞춤
+const PACE = {
+  vac: { name: "방학", goal: 6, rooms: 7, min: 90, rev: 25, what: "일주일에 6일, 하루 1시간 반쯤, 방 7개" },
+  term: { name: "학기", goal: 5, rooms: 5, min: 60, rev: 15, what: "일주일에 5일, 하루 1시간쯤, 방 5개" },
+  exam: { name: "시험 기간", goal: 3, rooms: 0, min: 10, rev: 10, what: "일주일에 3일, 하루 10분, 복습만" },
+};
+const paceAuto = d => { const x = d.slice(5); return x < "03-01" || x >= "12-22" || (x >= "06-22" && x < "09-01") ? "vac" : "term"; };
+const inExam = d => !!S.set.exam && d >= S.set.exam[0] && d <= S.set.exam[1];
+const paceKey = (d = today()) => (inExam(d) ? "exam" : S.set.pace === "auto" ? paceAuto(d) : S.set.pace);
+const pace = () => PACE[paceKey()];
+// 그 주의 목표 날수. 주 중간에 바뀌면 더 가벼운 쪽으로 침. 지난 주는 그때 적어 둔 값을 씀
+const goalNow = () => { const m = monday(today()); return Math.min(...[0, 1, 2, 3, 4, 5, 6].map(i => PACE[paceKey(addDays(m, i))].goal)); };
+const noteWeek = () => { S.wg[monday(today())] = goalNow(); };
+const goalAt = m => (m === monday(today()) ? goalNow() : S.wg[m] || PACE[paceAuto(m)].goal);
+const weekRooms = () => { const m = monday(today()); return Object.values(S.done).filter(d => d.at >= m).length; };
+// 일주일에 목표한 날을 채운 주가 몇 주 이어졌는지. 하루 빠졌다고 끊기지 않게 주 단위로 셈
 function weekChain() {
   const cnt = {}; for (const d of studyDays()) { const m = monday(d); cnt[m] = (cnt[m] || 0) + 1; }
-  let m = monday(today()), n = 0; if ((cnt[m] || 0) >= S.set.goal) n++;
-  for (m = addDays(m, -7); (cnt[m] || 0) >= S.set.goal; m = addDays(m, -7)) n++;
+  let m = monday(today()), n = 0; if ((cnt[m] || 0) >= goalAt(m)) n++;
+  for (m = addDays(m, -7); cnt[m] && cnt[m] >= goalAt(m); m = addDays(m, -7)) n++;
   return n;
 }
+// 2년 계획과 견주기: 500개 방을 2028년 말까지
+const PLAN = { rooms: 500, end: "2028-12-31" };
+const planned = () => Math.round(PLAN.rooms * between(S.start, today()) / Math.max(1, between(S.start, PLAN.end)));

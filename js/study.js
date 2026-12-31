@@ -15,7 +15,7 @@ function newSess(kind, id) {
   o.steps = kind === "lesson" ? lessonSteps(H.lessons[id]) : kind === "week" ? [...(dueKeys().length ? ["review"] : []), "week"] : [kind];
   return o;
 }
-function startSess(kind, id) { ss = S.sess = newSess(kind, id); enterStep(); save(); go("study"); }
+function startSess(kind, id) { ss = S.sess = newSess(kind, id); noteWeek(); enterStep(); save(); go("study"); }
 function enterStep() {
   ss.qi = 0; ss.t = null; const n = step(); ss.Q = buildStep(n, ss);
   if (n === "test" || n === "skip") ss.t = { n: ss.Q.length, ok: 0, wrong: [] };
@@ -57,6 +57,16 @@ function requeue(x) {
 function touchWords(P) {
   for (const [a, b] of P || []) if (b && a !== b) { const e = LEX.get(baseOf(b)); if (!e) continue; if (e.L === ss.L) ss.soft[e.w] = 1; else bringForward(wKey(e.w)); }
 }
+// 문장을 직접 쓰면 그 안에서 잊을 때가 된 단어도 복습한 것으로 침.
+// 틀린 문장에서는 제대로 쓴 단어만 치고, 복습 문장이었다면 나머지 단어는 조금 뒤에 하나씩 따로 물어봄
+function creditWords(x, ok, soft, P) {
+  if (x.k !== "type" || x.one || x.bad) return; const t = today(), wrote = P ? new Set(P.filter(p => p[1] && p[0] === p[1]).map(p => "w:" + baseOf(p[1]))) : null; let at = ss.qi + 3;
+  for (const k of x.cover || wordsIn(x.en)) {
+    const c = S.cards[k]; if (!c || c.due > t) continue; const good = ok ? !wrote || wrote.has(k) : !!wrote && wrote.has(k);
+    if (ok || good) review(k, V.hint > 0 || (soft && !good) ? 2 : 3);
+    else if (x.cover) { ss.Q.splice(Math.min(ss.Q.length, at), 0, wordReview(wInfo(k.slice(2)).w)); at += 2; }
+  }
+}
 function mark(x, ok, soft, P) {
   const n = step(), first = !x.re; x.done = 1; // 답한 문제를 표시해 두면, 나갔다 와도 같은 문제가 두 번 세어지지 않음
   if (x.sid && first) markSeen(x.sid);
@@ -64,6 +74,7 @@ function mark(x, ok, soft, P) {
   if (x.rulecheck) { if (ok) ss.rc++; if (!ss.Q.slice(ss.qi + 1).some(y => y.rulecheck)) ss.Q.push(...ruleScreens(H.lessons[ss.L], ss.rc === 3)); return save(); }
   const d = dayRec(); d.q++; ss.n++;
   if (ok) { d.ok++; ss.ok++; ss.run++; ss.best = Math.max(ss.best, ss.run); } else ss.run = 0;
+  if (first) creditWords(x, ok, soft, P);
   if (!ok || soft) touchWords(P);
   if (n === "review" && first) for (const k of x.keys || []) {
     if (k[0] === "w") review(k, ok ? (soft ? 2 : 3) : 1);
@@ -97,7 +108,8 @@ function finish() {
     const weak = {}; ss.wrong.forEach(x => { weak[x.L] = (weak[x.L] || 0) + 1; });
     fin.weak = Object.keys(weak).filter(i => weak[i] >= 2).map(Number); S.week[ss.W] = { at: today(), part: ss.part, weak: fin.weak }; fin.part = ss.part;
   }
-  S.streakBest = Math.max(S.streakBest, weekChain());
+  if (paceKey() === "exam") dayRec().fin = 1;
+  noteWeek(); S.streakBest = Math.max(S.streakBest, weekChain());
   ss = S.sess = null; save(); go("end");
 }
 function finishLesson(L, skip) {

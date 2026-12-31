@@ -32,10 +32,10 @@ function hotelSVG(o = {}) {
 }
 
 // ───────── 첫 화면 ─────────
-const EST = { review: n => Math.max(2, Math.round(Math.min(n, REVIEW_MAX) * 0.22)), intro: 1, words: L => Math.round(L.words.length * 1.1), rule: 9, apply: 12, listen: 6, story: 6, test: 7 };
+const EST = { intro: 1, words: L => Math.round(L.words.length * 1.1), rule: 9, apply: 12, listen: 6, story: 6, test: 7 };
+const revRow = (p = reviewPlan()) => (p.due ? [["복습", `잊을 때가 된 ${p.done}개${p.left ? ` (남은 ${p.left}개는 다음에)` : ""}`, p.min]] : []);
 function planRows(L) {
-  const due = dueKeys().length, r = [];
-  if (due) r.push(["복습", `잊을 때가 된 ${Math.min(due, REVIEW_MAX)}개${due > REVIEW_MAX ? ` (남은 ${due - REVIEW_MAX}개는 내일)` : ""}`, EST.review(due)]);
+  const r = revRow();
   r.push(["단어", `새 단어 ${L.words.length}개. 아는 건 건너뜀`, EST.words(L)], ["규칙", L.rule.name, EST.rule], ["적용", "배운 규칙으로 문장 만들기", EST.apply], ["듣기", "듣고 고르고 받아쓰기", EST.listen], ["이야기", L.story.t, EST.story], ["시험", "처음 보는 문장 13문제", EST.test]);
   return r;
 }
@@ -44,25 +44,42 @@ const totMin = r => r.reduce((s, a) => s + a[2], 0);
 function weekStrip() {
   const m = monday(today()), D = "월화수목금토일", st = new Set(studyDays()); let n = 0;
   const c = [...D].map((d, i) => { const k = addDays(m, i), on = st.has(k); if (on) n++; return `<li class="${on ? "on" : ""}${k === today() ? " td" : ""}"><i></i>${d}</li>`; }).join("");
-  const ch = weekChain(), left = S.set.goal - n, rest = 7 - between(m, today()) - (st.has(today()) ? 1 : 0);
-  return `<div class="wk"><ul>${c}</ul><p>${left <= 0 ? "이번 주 목표를 채웠어." : left > rest ? "이번 주는 남은 날만 해도 괜찮아. 다음 주부터 " + S.set.goal + "일씩 채우자." : n ? `이번 주 ${n}일 공부했어. ${left}일 더 하면 이번 주 목표야.` : `이번 주 목표는 ${S.set.goal}일이야.`}${ch > 1 ? ` ${ch}주 이어지는 중.` : ""}</p></div>`;
+  const ch = weekChain(), P = pace(), goal = goalNow(), left = goal - n, rest = 7 - between(m, today()) - (st.has(today()) ? 1 : 0), wr = weekRooms(), rm = P.rooms ? `, 방 ${n ? `${wr}/` : ""}${P.rooms}개` : "";
+  return `<div class="wk"><ul>${c}</ul><p>${left <= 0 ? "이번 주 목표를 채웠어." : left > rest ? `이번 주는 남은 날만 해도 괜찮아. 다음 주부터 ${goal}일씩 채우자.` : n ? `이번 주 ${n}일${rm}. ${left}일 더 하면 목표야.` : `이번 주 목표는 ${goal}일${rm}${rm ? "야" : "이야"}.`}${ch > 1 ? ` ${ch}주 이어지는 중.` : ""} <a href="#set">${P.name} 공부량</a></p></div>`;
 }
+const roomsToday = () => Object.keys(S.done).filter(i => S.done[i].at === today()).map(Number);
+// 오늘 방을 하나 끝낸 뒤 무엇을 권할지: "next" 다음 방, "mix" 섞어 풀기, "" 그만해도 됨
+function extra() {
+  const P = pace(), nx = nextItem(), R = roomsToday(), n = studyDays().filter(d => d >= monday(today())).length, min = dayRec().sec / 60;
+  if (paceKey() === "vac" && nx && R.length < 2 && !R.some(i => S.done[i].weak) && dueKeys().length <= BEHIND && (nx.k === "W" || P.rooms - weekRooms() > goalNow() - n)) return "next";
+  return min < P.min - 5 ? "mix" : "";
+}
+const goBtn = (nx, main) => `<button class="btn${main ? " main" : ""}" data-act="start" data-k="${nx.k === "L" ? "lesson" : "week"}" data-id="${nx.id}">${nx.k === "L" ? `${nx.id}호 이어서` : `주간 시험 ${nx.id}`}</button>`;
+const mixBtn = main => `<button class="btn${main ? " main" : ""}" data-act="start" data-k="mix">섞어 풀기 10문제</button>`;
+const skipTo = nx => (nx ? `<button class="link" data-act="start" data-k="${nx.k === "L" ? "lesson" : "week"}" data-id="${nx.id}">그래도 ${nx.k === "L" ? `${nx.id}호 하기` : `주간 시험 ${nx.id} 보기`}</button>` : "");
 function homeHTML() {
-  const nx = nextItem(), due = dueKeys().length, days = studyDays(), lastDay = days[days.length - 1], gap = lastDay ? between(lastDay, today()) : 0, doneToday = Object.keys(S.done).filter(i => S.done[i].at === today()).map(Number), min = Math.floor(dayRec().sec / 60), st = wordStats();
+  const nx = nextItem(), due = dueKeys().length, days = studyDays(), lastDay = days[days.length - 1], gap = lastDay ? between(lastDay, today()) : 0, doneToday = roomsToday(), rp = reviewPlan(), min = Math.floor(dayRec().sec / 60), st = wordStats();
   let p = "";
   if (S.sess) {
     const o = S.sess, L = H.lessons[o.L], t = o.kind === "week" ? `주간 시험 ${o.W}` : o.L ? `${o.L}호. ${L.t}` : STEPS[o.steps[o.si]].name;
     p = `<h1>${esc(t)}</h1><p class="lead">하던 곳이 저장돼 있어. ${STEPS[o.steps[o.si]].name} 단계 ${Math.round(o.qi / o.Q.length * 100)}%까지 했어.</p><button class="btn main xl" data-act="resume">이어서 하기</button>${o.kind !== "lesson" ? `<button class="link" data-act="dropsess">그만두기</button>` : ""}`;
+  } else if (paceKey() === "exam") {
+    const fin1 = dayRec().fin, end = fmtDay(S.set.exam[1]);
+    p = fin1 ? `<h1>오늘 몫은 끝났어</h1><p class="lead">${end}까지는 복습만 하면 돼. 이제 시험 공부하러 가자.</p><div class="more">${mixBtn()}</div>`
+      : `<h1>시험 기간이야</h1><p class="lead">${end}까지 새 방은 쉬고, 잊을 때가 된 것만 하자. 이것만 해도 배운 걸 잃지 않아.</p>${rowsHTML(due ? revRow(rp) : [["섞어 풀기", "지금까지 배운 것 10문제", 5]])}<button class="btn main xl" data-act="start" data-k="${due ? "review" : "mix"}">${due ? "복습하기" : "섞어 풀기"}</button>`;
+    p += `${skipTo(nx)}<button class="link" data-act="exam" data-n="0">시험이 끝났어</button>`;
   } else if (gap >= 7 && due > 20) {
-    p = `<h1>${gap}일 만이야</h1><p class="lead">그동안 잊었을 ${due}개부터 되살리자. ${Math.min(due, REVIEW_MAX)}개를 풀고 나서 새 방으로 가면 훨씬 편해.</p><button class="btn main xl" data-act="start" data-k="review">복습부터 하기</button>${nx && nx.k === "L" ? `<button class="link" data-act="start" data-k="lesson" data-id="${nx.id}">바로 ${nx.id}호 가기</button>` : ""}`;
+    p = `<h1>${gap}일 만이야</h1><p class="lead">그동안 잊었을 ${due}개부터 되살리자. ${rp.min}분쯤 복습하고 나서 새 방으로 가면 훨씬 편해.</p><button class="btn main xl" data-act="start" data-k="review">복습부터 하기</button>${skipTo(nx)}`;
+  } else if (rp.left > BEHIND) {
+    p = `<h1>오늘은 따라잡는 날</h1><p class="lead">잊을 때가 된 게 ${due}개 쌓였어. 새 방보다 이걸 먼저 되살리는 게 훨씬 남는 공부야. 한 번에 ${rp.min}분쯤 걸려.</p><button class="btn main xl" data-act="start" data-k="review">복습 ${rp.done}개 하기</button>${skipTo(nx)}`;
   } else if (doneToday.length) {
-    const id = Math.max(...doneToday); const more = min < 60;
-    p = `<h1>오늘 ${doneToday.length > 1 ? `방 ${doneToday.length}개에` : `${id}호에`} 불을 켰어</h1><p class="lead">오늘 ${min}분 공부했어. ${more ? "한 시간을 채우고 싶으면 아래에서 골라." : "여기서 멈춰도 충분해. 배운 건 자는 동안 굳어."}</p>
-      <div class="more"><button class="btn${more ? " main" : ""}" data-act="start" data-k="mix">섞어 풀기 10문제</button><a class="btn" href="#story/${id}">이야기 다시 듣기</a>${nx ? `<button class="btn" data-act="start" data-k="${nx.k === "L" ? "lesson" : "week"}" data-id="${nx.id}">${nx.k === "L" ? `${nx.id}호 이어서` : `주간 시험 ${nx.id}`}</button>` : ""}</div>${doneToday.length >= 2 ? `<p class="sub">하루에 방 두 개면 충분해. 더 하면 내일 복습이 많아져.</p>` : ""}`;
+    const id = Math.max(...doneToday), ex = extra();
+    p = `<h1>오늘 ${doneToday.length > 1 ? `방 ${doneToday.length}개에` : `${id}호에`} 불을 켰어</h1><p class="lead">오늘 ${min}분 공부했어. ${ex === "next" ? (nx.k === "W" ? "잠깐 쉬었다가 이번 층 주간 시험까지 보면 딱 좋아." : "방학에는 하루에 두 개까지 괜찮아. 잠깐 쉬었다가 하나 더 켜 보자.") : ex ? "조금 더 하고 싶으면 섞어 풀기가 가장 좋아." : "여기서 멈춰도 충분해. 배운 건 자는 동안 굳어."}</p>
+      <div class="more">${ex === "next" ? goBtn(nx, 1) + mixBtn() : mixBtn(ex === "mix")}<a class="btn" href="#story/${id}">이야기 다시 듣기</a>${nx && ex !== "next" ? goBtn(nx) : ""}</div>${doneToday.length >= 2 ? `<p class="sub">하루에 방 두 개면 충분해. 더 하면 내일 복습이 많아져.</p>` : ""}`;
   } else if (!nx) {
     p = `<h1>준비된 방에 모두 불을 켰어</h1><p class="lead">다음 방이 열릴 때까지 복습과 섞어 풀기로 이어 가자.</p><div class="more">${due ? `<button class="btn main" data-act="start" data-k="review">복습 ${due}개</button>` : ""}<button class="btn${due ? "" : " main"}" data-act="start" data-k="mix">섞어 풀기 10문제</button></div>`;
   } else if (nx.k === "W") {
-    const W = H.weeks[nx.id]; p = `<h1>주간 시험 ${W.id}</h1><p class="lead">${W.lessons[0]}호부터 ${W.lessons[4]}호까지 섞어서 풀어. 토익과 같은 모양의 듣기, 빈칸, 읽기 문제도 처음으로 만나.</p>${rowsHTML([...(due ? [["복습", `잊을 때가 된 ${Math.min(due, REVIEW_MAX)}개`, EST.review(due)]] : []), ["문장", "섞어서 10문제", 8], ["듣기", "대답 고르기", 4], ["읽기", "빈칸과 짧은 글", 8]])}<button class="btn main xl" data-act="start" data-k="week" data-id="${W.id}">시험 시작</button>`;
+    const W = H.weeks[nx.id]; p = `<h1>주간 시험 ${W.id}</h1><p class="lead">${W.lessons[0]}호부터 ${W.lessons[4]}호까지 섞어서 풀어. 토익과 같은 모양의 듣기, 빈칸, 읽기 문제도 처음으로 만나.</p>${rowsHTML([...revRow(rp), ["문장", "섞어서 10문제", 8], ["듣기", "대답 고르기", 4], ["읽기", "빈칸과 짧은 글", 8]])}<button class="btn main xl" data-act="start" data-k="week" data-id="${W.id}">시험 시작</button>`;
   } else {
     const L = H.lessons[nx.id], first = !Object.keys(S.done).length;
     p = `<p class="room">${L.id}호</p><h1>${esc(L.t)}</h1><p class="lead">${esc(L.can)}${first ? " 끝까지 하면 첫 번째 창문에 불이 켜져." : ""}</p>${rowsHTML(planRows(L))}<button class="btn main xl" data-act="start" data-k="lesson" data-id="${L.id}">${first ? "첫 방 시작하기" : "오늘 수업 시작"} <small>${totMin(planRows(L))}분쯤</small></button><button class="link" data-act="start" data-k="skip" data-id="${L.id}">이미 아는 내용이면 시험부터 보기</button>`;
@@ -73,12 +90,12 @@ function homeHTML() {
 
 // ───────── 끝 화면 ─────────
 function endHTML() {
-  if (!fin) return null; const L = H.lessons[fin.L], min = Math.floor(dayRec().sec / 60), nx = nextItem(); let h;
+  if (!fin) return null; const L = H.lessons[fin.L], min = Math.floor(dayRec().sec / 60), nx = nextItem(), ex = extra(); let h;
   if (fin.kind === "lesson" || fin.kind === "skip") {
     const cl = L.story.lines.filter(a => a[1]).slice(-1)[0], N = H.lessons[L.id + 1];
     h = `<h1>${L.id}호에 불이 켜졌어</h1><p class="lead">이제 ${esc(L.can)}</p><dl class="stat"><div><dt>시험</dt><dd>${Math.round(fin.rate * 100)}점</dd></div><div><dt>오늘 단어</dt><dd>${fin.words}개</dd></div><div><dt>연속 정답</dt><dd>${fin.best}개</dd></div><div><dt>오늘 공부</dt><dd>${min}분</dd></div></dl>
       ${fin.weak ? `<p class="body">이 규칙은 내일부터 복습에 더 자주 나와. 며칠 띄워 다시 보면 훨씬 쉬워져.</p>` : ""}${N ? `<div class="scene"><p class="en line">“${esc(cl[1])}”</p><p class="nar">다음 이야기, ${esc(N.story.t)}</p></div>` : ""}
-      <div class="more">${min < 55 ? `<button class="btn main" data-act="start" data-k="mix">섞어 풀기 10문제 더</button>` : ""}<a class="btn${min < 55 ? "" : " main"}" href="#">${min < 55 ? "오늘은 여기까지" : "호텔로 돌아가기"}</a></div>`;
+      <div class="more">${ex === "next" ? goBtn(nx, 1) : ex ? mixBtn(1) : ""}<a class="btn${ex ? "" : " main"}" href="#">${ex ? "오늘은 여기까지" : "호텔로 돌아가기"}</a></div>`;
   } else if (fin.kind === "week") {
     const P = fin.part, all = Object.values(P).reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]);
     h = `<h1>${fin.W}층을 마쳤어</h1><p class="score"><b>${all[0]}</b> / ${all[1]}</p><ul class="bars">${Object.keys(P).map(k => `<li><span>${k}</span><i style="--p:${Math.round(P[k][0] / P[k][1] * 100)}%"></i><b>${P[k][0]}/${P[k][1]}</b></li>`).join("")}</ul>${fin.weak.length ? `<p class="body">약한 곳은 ${fin.weak.map(i => `${i}호 '${esc(H.lessons[i].t)}'`).join(", ")}. 내일 복습에 먼저 넣어 뒀어.</p>` : `<p class="body">크게 약한 곳이 없어. 다음 층으로 가도 돼.</p>`}<div class="more"><a class="btn main" href="#">호텔로 돌아가기</a></div>`;
@@ -113,14 +130,17 @@ function roomHTML(id) {
     <div class="more"><a class="btn" href="#story/${id}">이야기 다시 읽기</a></div>`, `${fmtDay(d.at)}에 마침. 시험 ${Math.round(d.rate * 100)}점${d.weak ? ", 복습에서 더 연습 중" : ""}. 이 규칙의 다음 복습은 ${S.cards[ruleKey(id)] ? when(S.cards[ruleKey(id)]) : "없음"}.`);
 }
 function mapHTML() {
-  const n = Object.keys(S.done).length, st = wordStats(), rec = Object.values(S.done).filter(d => between(d.at, today()) < 28).length, wks = Math.max(1, Math.min(4, Math.ceil((between(S.start, today()) + 1) / 7))), pace = rec / wks;
-  const eta = pace >= 1 && n >= 5 && n < 60 ? addDays(today(), Math.round((60 - n) / pace * 7)) : null;
-  return page("2년 지도", `<ol class="map">${H.stages.map((s, i) => `<li class="${i === 0 ? "now" : ""}"><span class="mw">${s.when}</span><div><h2>${s.n}단계. ${esc(s.t)}</h2><p>${esc(s.what)}</p></div><span class="mc">단어 <b>${s.words.toLocaleString()}</b>개까지</span></li>`).join("")}</ol>
-    <p class="body">지금은 1단계야. 방 60개 중 ${n}개에 불을 켰고, 단어 ${st.all}개를 배웠어.${eta ? ` 요즘 속도(일주일에 ${pace.toFixed(1)}개)로 가면 ${eta.slice(0, 4)}년 ${fmtDay(eta)}쯤 1단계가 끝나.` : " 일주일에 방 5개와 주간 시험 하나가 기준 속도야."}</p>
+  const n = Object.keys(S.done).length, st = wordStats(), rec = Object.values(S.done).filter(d => between(d.at, today()) < 28).length, wks = Math.max(1, Math.min(4, Math.ceil((between(S.start, today()) + 1) / 7))), spd = rec / wks;
+  const eta = spd >= 1 && n >= 5 && n < 60 ? addDays(today(), Math.round((60 - n) / spd * 7)) : null, P = pace(), pl = planned(), df = n - pl;
+
+  return page("2년 지도", `<section class="ontrack"><h2>${!n ? "여기서부터 시작이야" : !nextItem() ? "준비된 방에 모두 불을 켰어" : df >= 0 ? (df ? `계획보다 방 ${df}개 앞서 있어` : "계획대로 가고 있어") : `계획보다 방 ${-df}개 늦어`}</h2><p>${!n ? "방 500개를 2028년 말까지 켜는 계획이야. 얼마나 왔는지 여기서 볼 수 있어." : !nextItem() ? "다음 방이 열릴 때까지 복습과 섞어 풀기로 이어 가자." : `오늘까지 계획은 ${pl}개, 지금은 ${n}개야. ${df >= 0 ? "앞선 만큼은 시험 기간에 쉬어도 되는 몫이야." : df > -15 ? "방학에 일주일에 방 7개씩 하면 따라잡을 수 있는 만큼이야." : "하루를 늘리기보다 쉬는 날을 줄이는 게 먼저야. 일주일에 하루만 더 해 보자."}`}</p></section><ol class="map">
+${H.stages.map((s, i) => `<li class="${i === 0 ? "now" : ""}"><span class="mw">${s.when}</span><div><h2>${s.n}단계. ${esc(s.t)}</h2><p>${esc(s.what)}</p></div><span class="mc">단어 <b>${s.words.toLocaleString()}</b>개까지</span></li>`).join("")}</ol>
+    <p class="body">지금은 1단계야. 방 60개 중 ${n}개에 불을 켰고, 단어 ${st.all}개를 배웠어.${eta ? ` 요즘 속도(일주일에 ${spd.toFixed(1)}개)로 가면 ${eta.slice(0, 4)}년 ${fmtDay(eta)}쯤 1단계가 끝나.` : P.rooms ? ` 지금(${P.name})은 일주일에 방 ${P.rooms}개와 주간 시험이 기준이야.` : " 시험 기간이라 새 방은 쉬는 중이야."}</p>
     <section class="sec"><h2>1단계 수업</h2><ol class="syl">${H.syllabus.map((t, i) => `<li class="${S.done[i + 1] ? "d" : ""}"><a href="#room/${i + 1}"><b>${i + 1}호</b> ${esc(t)}</a>${H.lessons[i + 1] ? "" : " <i>준비 중</i>"}</li>`).join("")}<li><i>31호부터 60호까지는 앞의 규칙을 긴 문장과 생활 장면으로 넓히는 방이야.</i></li></ol></section>`, "목표는 2028년 말 토익 600점. 이 정도면 토익에 나오는 말 대부분을 아는 단어로 읽게 돼.");
 }
 const setHTML = () => page("설정", `<section class="sec"><h2>소리</h2><label class="ck"><input type="checkbox" data-set="auto" ${S.set.auto ? "checked" : ""}> 단어와 정답 문장을 자동으로 들려주기</label></section>
-  <section class="sec"><h2>일주일 목표</h2><p class="body">며칠을 공부하면 한 주를 채운 걸로 볼까? 하루쯤 빠져도 기록이 끊기지 않게 주 단위로 세.</p><div class="seg">${[3, 4, 5, 6, 7].map(n => `<button class="btn${S.set.goal === n ? " main" : ""}" data-act="goal" data-n="${n}">${n}일</button>`).join("")}</div></section>
+  <section class="sec"><h2>공부량</h2><p class="body">지금은 <b>${pace().name}</b> 공부량이야. ${pace().what}.</p><div class="seg">${[["auto", "자동"], ["vac", "방학"], ["term", "학기"]].map(([k, t]) => `<button class="btn${S.set.pace === k ? " main" : ""}" data-act="pace" data-n="${k}">${t}</button>`).join("")}</div><p class="body">자동으로 두면 12월 22일부터 2월까지와 6월 22일부터 8월까지를 방학으로 봐. 방학에 더 하는 몫이 시험 기간에 쉬는 몫을 채워 줘.</p>
+    <h3>시험 기간</h3>${inExam(today()) ? `<p class="body">${fmtDay(S.set.exam[1])}까지 새 방을 쉬고 복습만 해. 그다음 날 저절로 돌아와.</p><div class="seg"><button class="btn main" data-act="exam" data-n="0">시험이 끝났어</button></div>` : `<p class="body">시작하면 새 방을 쉬고, 잊을 때가 된 것만 하루 10분씩 일주일에 3일 복습해. 기간이 끝나면 저절로 원래대로 돌아와.</p><div class="seg">${[1, 2, 3].map(n => `<button class="btn" data-act="exam" data-n="${n}">오늘부터 ${n}주</button>`).join("")}</div>`}</section>
   <section class="sec"><h2>백업</h2><p class="body">기록은 이 컴퓨터의 이 브라우저에만 저장돼. 인터넷 사용 기록을 지우거나 컴퓨터를 바꾸면 사라지니까 가끔 파일로 받아 둬.${S.backupAt ? ` 마지막 백업은 ${fmtDay(S.backupAt)}이야.` : ""}</p><div class="more"><button class="btn main" data-act="export">백업 파일 받기</button><label class="btn">백업 파일 불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div><p class="msg" id="smsg"></p></section>
   <section class="sec"><h2>키보드</h2><p class="body">보기 고르기는 숫자 키, 확인과 다음은 Enter, 다시 듣기는 Space(글을 쓰는 중에는 Shift+Space)야. 한글 자판으로 쳐도 영어로 바꿔서 채점해.</p></section>
   <section class="sec"><h2>처음부터 다시</h2><p class="body">모든 기록을 지우고 1호부터 시작해. 되돌릴 수 없으니 먼저 백업 파일을 받아 둬.</p><div class="more"><input id="rz" class="find" placeholder="'처음부터'라고 쓰기" aria-label="확인 문구"><button class="btn" data-act="reset">기록 지우기</button></div></section>`);
@@ -165,7 +185,10 @@ const ACT = {
   allko: b => { const K = [...document.querySelectorAll(".sl .ko")], show1 = K.some(e => e.hidden); K.forEach(e => { e.hidden = !show1; }); b.textContent = show1 ? "뜻 숨기기" : "뜻 모두 보기"; },
   lineko: b => { const k = b.closest(".sl").querySelector(".ko"); k.hidden = !k.hidden; },
   peekstory: b => { const d = document.createElement("div"); d.className = "story inline"; d.innerHTML = scriptHTML(H.lessons[cur().story]); b.replaceWith(d); },
-  goal: b => { S.set.goal = +b.dataset.n; save(); route(); }, export: exportFile,
+  pace: b => { S.set.pace = b.dataset.n; noteWeek(); save(); route(); },
+  // 시험 기간: 오늘부터 n주. 0이면 어제로 끝냄(이번 주 목표는 가벼운 채로 둠)
+  exam: b => { const n = +b.dataset.n; if (n) S.set.exam = [today(), addDays(today(), n * 7 - 1)]; else if (S.set.exam) S.set.exam[1] = addDays(today(), -1); noteWeek(); save(); route(); }, export: exportFile,
+
   "imp-ok": () => { S = normalize(importFile.o); ss = null; save(); go(""); },
   reset: () => { if ($("#rz").value.trim() !== "처음부터") { $("#rz").focus(); return; } S = fresh(); ss = null; save(); go(""); },
 };

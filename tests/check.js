@@ -77,9 +77,34 @@ function autoplay(rate, log) {
 }
 const next2 = () => { ss.qi++; while (ss && ss.qi >= ss.Q.length) { if (!stepEnd()) return; } }; renderStudy = () => {}; route = () => {};
 const run = (k, id, r, log) => { ss = S.sess = newSess(k, id); enterStep(); autoplay(r, log); };
+// 복습 고르기가 맞는지: 문장에 그 단어가 정말 있고, 겹치거나 빠진 게 없고, 시간을 넘기지 않음
+function checkPlan() {
+  const p = reviewPlan(), all = p.take.flatMap(a => a.ks); if (uniq(all).length !== all.length) no("복습 고르기", "같은 단어가 두 번"); if (p.take.reduce((s, a) => s + a.t, 0) > pace().rev + 0.01) no("복습 고르기", "시간을 넘김"); if (p.done + p.left !== p.due) no("복습 고르기", "수가 안 맞음");
+  p.take.forEach(a => { if (a.x && (a.ks.length < 2 || a.ks.some(k => !wordsIn(a.x.en).includes(k)))) no("복습 고르기", `${a.x.en} ${a.ks}`); if (a.x && a.x.L > openTo()) no("복습 고르기", "안 배운 방 문장 " + a.x.en); }); return p;
+}
+{ // 방학, 학기, 시험 기간
+  S = fresh(); const at = d => { T0 = new Date(d + "T20:00:00"); }; const is = (d, k) => { at(d); if (paceKey() !== k) no("공부량", `${d} ${paceKey()} ≠ ${k}`); };
+  is("2027-01-04", "vac"); is("2027-02-28", "vac"); is("2027-03-01", "term"); is("2027-06-21", "term"); is("2027-06-22", "vac"); is("2027-08-31", "vac"); is("2027-09-01", "term"); is("2027-12-22", "vac");
+  at("2027-04-12"); ACT.exam({ dataset: { n: "2" } }); is("2027-04-12", "exam"); if (goalNow() !== 3) no("공부량", "시험 주 목표 " + goalNow()); is("2027-04-25", "exam"); is("2027-04-26", "term"); if (goalNow() !== 5) no("공부량", "시험 뒤 목표 " + goalNow());
+  at("2027-04-20"); ACT.exam({ dataset: { n: "0" } }); is("2027-04-20", "term"); if (goalNow() !== 3) no("공부량", "일찍 끝낸 주 목표 " + goalNow()); ACT.pace({ dataset: { n: "vac" } }); is("2027-05-20", "vac"); at("2027-01-04");
+}
+{ // 문장으로 하는 복습: 맞으면 단어가 모두 뒤로 가고, 틀리면 못 쓴 단어만 따로 물어봄
+  S = fresh(); for (const id of [1, 2]) run("lesson", id, 1); for (const k in S.cards) Object.assign(S.cards[k], { lv: 3, due: today(), last: addDays(today(), -5), s: 5 });
+  const p = checkPlan(), a = p.take.find(b => b.x && b.x.set !== "e"); if (!a) no("문장 복습", "문장이 하나도 안 뽑힘"); else {
+    info.push(`문장 복습: 단어 ${p.due}개를 문제 ${p.take.length}개, ${p.min}분에 (문장 하나에 ${(p.take.filter(b => b.x).reduce((s, b) => s + b.ks.length, 0) / p.take.filter(b => b.x).length).toFixed(1)}개)`);
+    const snap = JSON.stringify(S.cards), go1 = ans => { S.cards = JSON.parse(snap); ss = S.sess = Object.assign(newSess("review", 0), { Q: [Object.assign(sType(a.x), { cover: a.ks })] }); V = { hint: 0 }; const g1 = ans === null ? { ok: false, diff: null } : gradeText(ans, ss.Q[0].acc); mark(ss.Q[0], g1.ok, false, g1.diff); };
+    go1(a.x.en); if (a.ks.some(k => S.cards[k].due <= today())) no("문장 복습", "맞혔는데 단어가 그대로 " + a.x.en); if (ss.Q.length !== 1) no("문장 복습", "맞혔는데 문제가 늘어남");
+    go1(null); if (ss.Q.filter(q => q.w).length !== a.ks.length || a.ks.some(k => S.cards[k].due > today())) no("문장 복습", `모르겠어 뒤 단어 문제 ${ss.Q.filter(q => q.w).length}/${a.ks.length}`);
+    const w0 = a.ks[0].slice(2), wrong = toks(a.x.en).filter(t => !baseOf(t).split(" ").includes(w0)).join(" "); go1(wrong); if (ss.Q.filter(q => q.w).map(q => lc(q.w)).join() !== w0) no("문장 복습", `'${w0}' 빼고 썼을 때: ${ss.Q.filter(q => q.w).map(q => q.w)}`);
+  }
+  ss = S.sess = null; const see = (n, re) => { const h = homeHTML(); if (!re.test(h) || /undefined|NaN|\[object/.test(h)) no("첫 화면 " + n, h.replace(/<svg[\s\S]*?<\/svg>/, "").replace(/<[^>]+>/g, " ").slice(0, 200)); };
+  see("끝낸 날", /불을 켰어/); fwd(1); const sv = S.cards; S.cards = {}; for (let i = 0; i < 400; i++) S.cards[Object.keys(sv)[i % Object.keys(sv).length]] = sv[Object.keys(sv)[i % Object.keys(sv).length]];
+  const rv = PACE.vac.rev; PACE.vac.rev = 0.5; for (const k of [...LEX.keys()].slice(0, 60)) S.cards["w:" + k] = { s: 1, d: 5, due: today(), last: addDays(today(), -2), n: 1, x: 0, lv: 0, at: today() }; see("따라잡는 날", /따라잡는 날/); PACE.vac.rev = rv;
+  ACT.exam({ dataset: { n: "1" } }); see("시험 기간", /시험 기간이야/); run("review", 0, 1); see("시험 기간 끝낸 날", /오늘 몫은 끝났어/); if (!studyDays().includes(today())) no("공부량", "시험 기간 복습을 공부한 날로 안 침"); setHTML(); ACT.exam({ dataset: { n: "0" } });
+}
 for (const r of [1, 0.85, 0.5, 0]) { // 네 가지 실력으로 10개 방과 주간 시험을 날마다
-  S = fresh(); let day = 0; const load1 = []; while (nextItem() && day < 40) { const n = nextItem(), due = dueKeys().length; load1.push(due); run(n.k === "L" ? "lesson" : "week", n.id, r, r === 0.85 && (n.id === 1 || n.id === 7) ? `문제 구성 ${n.k}${n.id}` : ""); if (n.k === "L" && !S.done[n.id]) no("돌려 보기", `${n.id}호가 안 끝남 (정답률 ${r})`); day++; fwd(1); }
-  info.push(`정답률 ${r}: ${day}일, 날마다 복습 수 ${load1.join(" ")}, 카드 ${Object.keys(S.cards).length}, 다시 본 시험 ${Object.values(S.done).map(d => d.try).join("")}`);
+  S = fresh(); let day = 0; const load1 = []; while (nextItem() && day < 40) { const n = nextItem(), rp = checkPlan(); load1.push(`${rp.due}개/${rp.min}분${rp.left ? "+" + rp.left : ""}`); run(n.k === "L" ? "lesson" : "week", n.id, r, r === 0.85 && (n.id === 1 || n.id === 7) ? `문제 구성 ${n.k}${n.id}` : ""); if (n.k === "L" && !S.done[n.id]) no("돌려 보기", `${n.id}호가 안 끝남 (정답률 ${r})`); day++; fwd(1); }
+  info.push(`정답률 ${r}: ${day}일, 날마다 복습 ${load1.join(" ")}, 카드 ${Object.keys(S.cards).length}, 다시 본 시험 ${Object.values(S.done).map(d => d.try).join("")}`);
   for (let i = 0; i < 6; i++) { run("mix", 0, r); fwd(2); if (dueKeys().length) run("review", 0, r); }
   for (const f of [homeHTML, wordsHTML, storiesHTML, mapHTML, setHTML, () => roomHTML(3), () => roomHTML(40), () => storyHTML(2)]) { const h = f(); { const dv = document.createElement("div"); dv.innerHTML = h; dv.querySelectorAll("[data-say]").forEach(b => heard(b.dataset.say, b.dataset.who)); dv.querySelectorAll("[data-w]").forEach(b => heard(wordForm(b.dataset.w))); }
     if (/undefined|NaN|\[object/.test(h)) no("화면", h.match(/.{40}(undefined|NaN|\[object).{20}/s)?.[0]); }

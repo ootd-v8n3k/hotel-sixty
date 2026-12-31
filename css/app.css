@@ -262,6 +262,12 @@ td.x { color: var(--soft); }
 .ck input { width: 20px; height: 20px; accent-color: var(--petrol); }
 .seg { display: flex; gap: 8px; margin-top: 12px; }
 .seg .btn { padding: 0 16px; }
+.seg + .body { margin-top: 12px; }
+.sec h3 { font-size: 19px; margin-top: 24px; }
+.wk a { white-space: nowrap; margin-left: 6px; }
+.ontrack { background: var(--mist); border-radius: 14px; padding: 20px 24px; margin-bottom: 12px; }
+.ontrack h2 { font-size: 23px; }
+
 .sec .more { margin-top: 14px; }
 
 @media (max-width: 900px) {

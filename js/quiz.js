@@ -111,10 +111,32 @@ const STEPS = {
   week: { name: "주간 시험", what: "이번 주에 배운 것 섞어서" },
 };
 const lessonSteps = L => [...(dueKeys().length ? ["review"] : []), "intro", "words", "rule", "apply", "listen", "story", "test"];
-const REVIEW_MAX = 50;
+// ── 복습 고르기: 문장 하나로 잊을 때가 된 단어를 여럿 함께 물음 ──
+// 단어를 하나씩만 물으면 배운 게 늘수록 복습이 끝없이 밀림(하루 50개로는 두세 달 뒤부터). 그래서 개수가 아니라 시간으로 재고,
+// 잊을 때가 된 단어가 가장 많이 든 문장부터 고름. 아직 약한 단어(lv 0, 1)는 따로 하나씩 물음
+const T_WORD = 0.17, T_SENT = 0.42, T_RULE = 1, BEHIND = 30;
+const WIN = new Map();
+const wordsIn = en => { let r = WIN.get(en); if (!r) WIN.set(en, r = uniq(toks(en).map(analyze).filter(Boolean).flatMap(a => a.base.split(" ")).filter(b => LEX.has(b)).map(b => "w:" + b))); return r; };
+function reviewPlan(budget = pace().rev) {
+  const D = dueKeys(), rank = new Map(D.map((k, i) => [k, i])), shy = levelShift() < 0, items = [];
+  const left = new Set(D.filter(k => k[0] === "w" && S.cards[k].lv >= (shy ? 3 : 2)));
+  let C = left.size > 1 ? allSents(openTo(), canSound() ? ["s", "test", "e"] : ["s", "test"]).map(x => ({ x, ks: wordsIn(x.en), n: toks(x.en).length })) : [];
+  for (;;) {
+    let b = null, top = -1e9; C = C.filter(c => (c.g = c.ks.filter(k => left.has(k)).length) >= 2);
+    for (const c of C) { const v = c.g - c.n * 0.1 - Math.min(4, seenN(c.x.id)) * 0.2 + Math.random() * 0.3; if (v > top) { top = v; b = c; } }
+    if (!b) break; const ks = b.ks.filter(k => left.has(k)); ks.forEach(k => left.delete(k));
+    items.push({ x: b.x, ks, t: T_SENT, at: Math.min(...ks.map(k => rank.get(k))) / ks.length });
+  }
+  const inSent = new Set(items.flatMap(a => a.ks));
+  for (const k of D) if (k[0] === "w" ? !inSent.has(k) : true) items.push({ ks: [k], rule: k[0] === "r" ? +k.slice(2) : 0, t: k[0] === "r" ? T_RULE : T_WORD, at: rank.get(k) / (k[0] === "r" ? 3 : 1) });
+  const take = []; let min = 0; for (const a of items.sort((p, r) => p.at - r.at)) { if (min + a.t > budget + 1e-9) continue; take.push(a); min += a.t; }
+  const done = take.reduce((s, a) => s + a.ks.length, 0); return { take, min: Math.max(1, Math.round(min)), due: D.length, done, left: D.length - done };
+}
+// 문장으로 하는 단어 복습. 단어 예문은 다른 정답을 적어 두지 않아서 받아쓰기로만 냄
+const coverQ = a => Object.assign(a.x.set === "e" || (canSound() && Math.random() < 0.35) ? sDict(a.x) : sType(a.x), { cover: a.ks });
 function buildReview() {
-  const ks = dueKeys().slice(0, REVIEW_MAX), out = [], rules = [];
-  for (const k of ks) { if (k[0] === "w") out.push(wordReview(wInfo(k.slice(2)).w)); else rules.push(ruleQs(+k.slice(2), 3)); }
+  const out = [], rules = [];
+  for (const a of reviewPlan().take) { if (a.x) out.push(coverQ(a)); else if (a.rule) rules.push(ruleQs(a.rule, 3)); else out.push(wordReview(wInfo(a.ks[0].slice(2)).w)); }
   // 규칙 문제는 단어 문제 사이사이에 섞되, 같은 규칙 안의 순서는 지킴
   let i = 0; const res = shuffle(out); for (const g of shuffle(rules)) for (const x of g) { i = Math.min(res.length, i + 1 + Math.floor(Math.random() * Math.max(1, Math.floor(out.length / (rules.length * 3 + 1))))); res.splice(i, 0, x); i++; }
   return res;
