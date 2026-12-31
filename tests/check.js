@@ -1,0 +1,89 @@
+"use strict";
+// 자동 검사: ① 안 배운 말이 나오는지 ② 자료가 빠짐없는지 ③ 채점 ④ 복습 간격 ⑤ 수업을 끝까지 돌려 보기
+const bad = [], info = []; const no = (w, m) => bad.push(`${w}: ${m}`);
+const realSave = save; save = () => {}; // 진짜 기록은 건드리지 않음
+function known(where, text, L) {
+  for (const t of toks(text)) { const a = analyze(t); if (!a) no(where, `모르는 말 '${t}' in "${text}"`); else if (a.L > L) no(where, `${a.L}호 말 '${t}' in "${text}"`); }
+}
+function opts(where, o, a, en, L) {
+  if (!Array.isArray(o) || o.length < 3) no(where, "보기가 3개보다 적음"); if (!o[a]) no(where, "정답 번호 이상"); if (uniq(o.map(x => x[0])).length !== o.length) no(where, "보기 중복");
+  o.forEach(x => { if (!x[1]) no(where, `이유 없음: ${x[0]}`); if (en && x[0] !== "(없음)") known(where + " 보기", x[0], L); });
+}
+const OKBAD = /^(haves|wanting|opens|waters|times|days)$/; // 일부러 틀리게 낸 보기
+const an0 = analyze; analyze = t => an0(t) || (OKBAD.test(lc(t)) ? { base: lc(t), kind: "bad", L: 0 } : null);
+for (const L of H.lessons) if (L) {
+  const w = `${L.id}호`, id = L.id;
+  for (const k of ["t", "can", "words", "rule", "s", "test", "gap", "tgap", "fix", "snd", "story"]) if (!L[k]) no(w, `${k} 없음`);
+  L.words.forEach(a => { if (a.length < 7) no(w, `단어 ${a[0]} 칸 부족`); if (a[4].replace(/-/g, "").toLowerCase() !== lc(a[0])) no(w, `철자 덩어리 ${a[0]} ≠ ${a[4]}`); known(`${w} 예문`, a[5], id); if (!toks(a[5]).some(t => lc(t) === lc(a[0]))) no(w, `예문에 ${a[0]} 없음: ${a[5]}`); if (LEX.get(lc(a[0])).L !== id) no(w, `단어 겹침 ${a[0]}`); });
+  for (const set of ["s", "test"]) { if (L[set].length < 14) no(w, `${set} ${L[set].length}개`); L[set].forEach(a => { known(`${w} ${set}`, a[0], id); (a[2] || []).forEach(x => known(`${w} ${set} 다른답`, x, id)); if (!/[.?!]$/.test(a[0])) no(w, `문장 끝 부호: ${a[0]}`); }); }
+  const S1 = new Set(L.s.map(a => canon(a[0]))); L.test.forEach(a => { if (S1.has(canon(a[0]))) no(w, `시험 문장이 연습에 있음: ${a[0]}`); L.words.forEach(b => canon(b[5]) === canon(a[0]) && no(w, `시험 문장이 단어 예문에 있음: ${a[0]}`)); L.story.lines.forEach(b => b[1] && canon(b[1]) === canon(a[0]) && no(w, `시험 문장이 이야기에 있음: ${a[0]}`)); });
+  L.words.forEach(a => { if (![...L.s, ...L.test, ...L.story.lines.map(b => [b[1]]), ...L.gap.map(g => [g[0].replace("___", g[2][g[3]][0])])].some(b => toks(b[0]).some(t => { const x = an0(t); return x && x.base.split(" ").includes(lc(a[0])); }))) no(w, `단어 ${a[0]}가 문장에 한 번도 안 나옴`); });
+  for (const set of ["gap", "tgap"]) { if (L[set].length < (set === "gap" ? 8 : 6)) no(w, `${set} 부족`); L[set].forEach((g, i) => { known(`${w} ${set}`, g[0], id); if (!g[0].includes("___")) no(w, `빈칸 없음 ${g[0]}`); opts(`${w} ${set}${i}`, g[2], g[3], 1, id); }); }
+  const G1 = new Set(L.gap.map(g => gapQ(L, "gap", L.gap.indexOf(g)).en)); L.tgap.forEach((g, i) => { const e = gapQ(L, "tgap", i).en; if (G1.has(e)) no(w, `시험 빈칸이 연습과 같음: ${e}`); });
+  if (L.fix.length < 5) no(w, "고치기 부족"); L.fix.forEach(f => { known(`${w} fix`, f[1], id); if (same(f[0], f[1])) no(w, `고치기 앞뒤가 같음 ${f[0]}`); if (!f[2] || !f[3]) no(w, "고치기 이유 없음"); });
+  L.rule.see.rows.forEach(r => known(`${w} see`, r[0], id)); opts(`${w} see`, L.rule.see.o, L.rule.see.a);
+  L.rule.steps.forEach((s, i) => { s.ex.forEach(x => { known(`${w} rule${i}`, x[0], id); const g = x[1].split(" / ").map(p => p.replace(/^\*/, "").split(":")[0]).join(" "); if (canon(g) !== canon(x[0].replace(" - ", " "))) no(w, `끊어 읽기 다름: ${x[0]} | ${g}`); if (!/\*/.test(x[1])) no(w, `동사 표시 없음 ${x[0]}`); }); opts(`${w} rule${i}`, s.q.o, s.q.a); });
+  L.rule.exc.forEach(e => known(`${w} exc`, e[2], id)); L.snd.ex.forEach(e => known(`${w} snd`, e, id));
+  L.story.lines.forEach(l => { if (l[1]) known(`${w} story`, l[1], id); if (l[0] !== "*" && !VOICES[l[0]]) no(w, `목소리 없음 ${l[0]}`); }); L.story.q.forEach((s, i) => { opts(`${w} storyq${i}`, s.o, s.a); if (!L.story.lines[s.line] || !L.story.lines[s.line][1]) no(w, `이야기 문제 ${i} 줄 번호`); });
+  // 앞에서 배운 단어가 다시 쓰이는 정도
+  const T = [...L.s, ...L.test].flatMap(a => toks(a[0])).map(an0).filter(a => a && a.L); info.push(`${w}: 문장 낱말 중 앞에서 배운 말 ${Math.round(T.filter(a => a.L < id).length / T.length * 100)}%`);
+}
+for (const W of H.weeks) if (W) {
+  const m = Math.max(...W.lessons), w = `주간${W.id}`;
+  W.p2.forEach((p, i) => { known(w, p.q, m); p.o.forEach(x => { known(w, x[0], m); if (!x[2]) no(w, "뜻 없음"); }); opts(`${w} p2-${i}`, p.o, p.a); });
+  W.p5.forEach((g, i) => { known(w, g[0], m); opts(`${w} p5-${i}`, g[2], g[3], 1, m); if (!H.lessons[g[4]]) no(w, "규칙 번호"); });
+  known(w, W.read.lines.join(" "), m); if (W.read.ko.length !== W.read.lines.length) no(w, "읽기 뜻 줄 수"); W.read.q.forEach((s, i) => { opts(`${w} read${i}`, s.o, s.a, s.en, m); if (s.en) known(w, s.q, m); });
+}
+// 설명 글 속 영어 가운데 아직 안 배운 말 (일부러 틀린 예가 섞여 있어 목록만 보여 줌)
+for (const L of H.lessons) if (L) { const txt = JSON.stringify([L.rule, L.snd, L.words.map(a => a[7]), L.gap, L.tgap, L.fix, L.story.q]); const un = uniq(toks(txt.replace(/\\"/g, " ")).filter(t => { const a = an0(t); return !a || a.L > L.id; }).filter(t => !/^(h|p|q|o|a|ex|rows|see|steps|exc|sum|line|name|n|es|s)$/.test(t))); if (un.length) info.push(`${L.id}호 설명 속 안 배운 말: ${un.join(", ")}`); }
+analyze = an0;
+
+// ③ 채점
+const g = (a, ...acc) => gradeText(a, acc), eq = (n, x, y) => { if (JSON.stringify(x) !== JSON.stringify(y)) no("채점 " + n, `${JSON.stringify(x)} ≠ ${JSON.stringify(y)}`); };
+eq("대소문자", g("i am a student", "I am a student.").ok, true); eq("줄인 말", g("I'm not busy", "I am not busy.").ok, true); eq("줄인 말2", g("she's not busy", "She isn't busy.").ok, true); eq("굽은 따옴표", g("I’m new", "I am new.").ok, true);
+eq("철자", (r => [r.ok, !!r.almost])(g("I like coffer.", "I like coffee.")), [false, true]); eq("관사", (r => [r.ok, !!r.almost])(g("I am student.", "I am a student.")), [false, false]); eq("순서", g("I you know", "I know you.").order, true); eq("다른 단어", !!g("He is my guest", "He is my friend.").almost, false);
+eq("-s", !!g("He like coffee", "He likes coffee.").almost, false); eq("따옴표 없는 줄인 말", (r => [r.ok, r.apo])(g("She doesnt like coffee", "She doesn't like coffee.")), [true, "doesn't"]); eq("a/an", !!g("It is a old key", "It is an old key.").almost, false); eq("she/he", !!g("He is busy", "She is busy.").almost, false);
+["I am student.|I am a student.", "She are busy|She is busy.", "I am like coffee|I like coffee.", "He like coffee|He likes coffee.", "It is a old key|It is an old key.", "Where the bag is|Where is the bag?", "You like coffee|Do you like coffee?", "Jun is|I am Jun.", "I like coffer|I like coffee.", "She doesnt like coffee|She doesn't like coffee.", "|I am new.", "my name jun|My name is Jun.", "He know I|He knows me.", "syudent|student", "frend|friend"].forEach(t => { const [a, b] = t.split("|"), r = g(a, b); info.push(`채점 [${a}] → ${r.ok ? "맞음" : r.almost ? "철자 하나" : "틀림"} ${r.why.join(" / ").replace(/<[^>]+>/g, "")}`); });
+eq("한글 자판", unHangul("ㅑ 므 ㅁ ㄴ셩둣"), "i am a student"); eq("한글 자판2", unHangul("ㅗ디ㅣㅐ"), "hello");
+for (const L of H.lessons) if (L) for (const set of ["s", "test"]) L[set].forEach(a => { const x = { en: a[0], ko: a[1], alt: a[2] || [], L: L.id }; const o = sOrder(x), T = o.tiles.slice(); if (o.trap && T.length !== toks(a[0].replace(/\bMr\./g, "Mr")).length + 1) no("순서 문제", `조각 수 ${a[0]} ${T}`); if (!gradeText(tileText(a[0]).join(" "), o.acc).ok) no("순서 문제", `정답이 틀림 처리 ${a[0]}`); });
+// 같은 한국어 뜻에 다른 영어 정답이 있으면 채점이 억울할 수 있음
+{ const M = {}; for (const L of H.lessons) if (L) for (const set of ["s", "test"]) L[set].forEach(a => { (M[a[1]] = M[a[1]] || new Set()).add(canon(a[0])); }); for (const k in M) if (M[k].size > 1) info.push(`같은 뜻 다른 영어: ${k} → ${[...M[k]].join(" | ")}`); }
+
+// ④ 복습 간격
+let T0 = new Date("2027-01-04T20:00:00"); NOW = () => new Date(T0); const fwd = n => { T0 = new Date(+T0 + n * 864e5); };
+S = fresh(); const iv = gs => { S.cards = {}; const a = []; gs.forEach(x => { review("w:key", x); const n = between(today(), S.cards["w:key"].due); a.push(n); fwd(n); }); return a; };
+info.push("간격 계속 맞음: " + iv([3, 3, 3, 3, 3, 3, 3]).join(", ")); info.push("간격 처음부터 앎: " + iv([4, 3, 3, 3]).join(", ")); info.push("간격 네 번째에 틀림: " + iv([3, 3, 3, 1, 3, 3, 3]).join(", ")); info.push("간격 계속 겨우: " + iv([2, 2, 2, 2, 2]).join(", "));
+
+// ⑤ 끝까지 돌려 보기. rate: 맞힐 확률
+const CL = new Set(clipList().map(c => c.k)); const heard = (t, who) => { if (t && !CL.has(clipKey(t, who || ""))) no("녹음 목록에 없음", `${t}${who ? " | " + who : ""}`); };
+canSound = () => true; say = async (l, o = {}) => { (typeof l === "string" ? [[l, o.who || ""]] : l).forEach(a => heard(a[0], a[1])); }; stopSound = () => {}; go = h => { location.hash = h; }; let steps = 0;
+function autoplay(rate, log) {
+  let guard = 0; const cnt = {};
+  while (ss) {
+    if (++guard > 900) { no("돌려 보기", "끝나지 않음 " + JSON.stringify({ st: ss.steps, si: ss.si, qi: ss.qi, n: ss.Q.length })); break; }
+    const x = cur(); if (!x) { no("돌려 보기", `빈 문제 ${step()} ${ss.qi}/${ss.Q.length}`); break; }
+    if (!VIEW[x.k]) { no("돌려 보기", "모르는 종류 " + x.k); break; } let h = ""; try { V = { built: [], hint: 0 }; h = VIEW[x.k](x); } catch (e) { no("그리기", `${x.k} ${x.type || ""} ${e.message}`); }
+    if (/undefined|NaN|\[object/.test(h)) no("그리기", `${x.k} ${x.type || ""}: ${h.match(/.{30}(undefined|NaN|\[object).{20}/s)?.[0]}`);
+    const dv = document.createElement("div"); dv.innerHTML = h; dv.querySelectorAll("[data-say]").forEach(b => heard(b.dataset.say, b.dataset.who)); dv.querySelectorAll("[data-w]").forEach(b => heard(wordForm(b.dataset.w))); autoPlay(x); if (x.en) heard(x.en.replace(" - ", " "), x.p2 ? "Woman" : "");
+    const key = step() + "·" + (x.type || x.k); cnt[key] = (cnt[key] || 0) + 1; steps++;
+    const doc = document.getElementById("app"); if (["choice", "type", "order"].includes(x.k)) {
+      const ok = Math.random() < rate; if (x.k === "choice") { if (x.a < 0 || x.a >= x.o.length) no("정답 번호", JSON.stringify(x)); if (uniq(x.o.map(o => o.t)).length !== x.o.length && !x.p2) no("보기 중복", JSON.stringify(x.o.map(o => o.t))); if (x.o.length < 3) no("보기 수", x.type); }
+      if (x.k === "type" && !gradeText(x.acc[0], x.acc).ok) no("정답이 틀림 처리", x.acc[0]);
+      const mx = x.L && !x.p2 ? 0 : 0; mark(x, ok, false, ok ? null : x.k === "type" ? gradeText("the", x.acc).diff : null);
+    }
+    next2();
+  }
+  if (log) info.push(log + ": " + Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(", "));
+}
+const next2 = () => { ss.qi++; while (ss && ss.qi >= ss.Q.length) { if (!stepEnd()) return; } }; renderStudy = () => {}; route = () => {};
+const run = (k, id, r, log) => { ss = S.sess = newSess(k, id); enterStep(); autoplay(r, log); };
+for (const r of [1, 0.85, 0.5, 0]) { // 네 가지 실력으로 10개 방과 주간 시험을 날마다
+  S = fresh(); let day = 0; const load1 = []; while (nextItem() && day < 40) { const n = nextItem(), due = dueKeys().length; load1.push(due); run(n.k === "L" ? "lesson" : "week", n.id, r, r === 0.85 && (n.id === 1 || n.id === 7) ? `문제 구성 ${n.k}${n.id}` : ""); if (n.k === "L" && !S.done[n.id]) no("돌려 보기", `${n.id}호가 안 끝남 (정답률 ${r})`); day++; fwd(1); }
+  info.push(`정답률 ${r}: ${day}일, 날마다 복습 수 ${load1.join(" ")}, 카드 ${Object.keys(S.cards).length}, 다시 본 시험 ${Object.values(S.done).map(d => d.try).join("")}`);
+  for (let i = 0; i < 6; i++) { run("mix", 0, r); fwd(2); if (dueKeys().length) run("review", 0, r); }
+  for (const f of [homeHTML, wordsHTML, storiesHTML, mapHTML, setHTML, () => roomHTML(3), () => roomHTML(40), () => storyHTML(2)]) { const h = f(); { const dv = document.createElement("div"); dv.innerHTML = h; dv.querySelectorAll("[data-say]").forEach(b => heard(b.dataset.say, b.dataset.who)); dv.querySelectorAll("[data-w]").forEach(b => heard(wordForm(b.dataset.w))); }
+    if (/undefined|NaN|\[object/.test(h)) no("화면", h.match(/.{40}(undefined|NaN|\[object).{20}/s)?.[0]); }
+}
+S = fresh(); run("skip", 1, 1); if (!S.done[1] || !S.done[1].skip) no("바로 시험", "통과가 안 됨"); run("skip", 2, 0); if (!S.done[2] || S.done[2].skip) no("바로 시험", "떨어진 뒤 수업으로 안 이어짐");
+{ S = fresh(); const h = homeHTML(); if (!/첫 방 시작하기/.test(h)) no("첫 화면", "첫 시작 단추 없음"); if ((hotelSVG().match(/class="win/g) || []).length !== 60) no("호텔", "창문 60개 아님"); }
+document.getElementById("out").textContent = `문제 ${bad.length}건, 돌려 본 화면 ${steps}개\n` + uniq(bad).slice(0, 120).join("\n") + "\n--- 참고\n" + info.join("\n") + "\n녹음할 소리 " + CL.size + "개\nEND";

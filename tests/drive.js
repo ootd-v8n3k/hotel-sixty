@@ -1,0 +1,4 @@
+// 화면을 직접 넘겨 보며 시험할 때 쓰는 도우미 (콘솔에서 불러옴)
+localStorage.clear(); S = fresh(); ss = null; S.set.auto = 0; startSess('lesson', 1);
+window.step1 = (ok = true) => { const x = cur(); if (V.done) return next(); if (x.k === 'choice') { choose(ok ? x.a : (x.a + 1) % x.o.length); if (x.check || (x.rulecheck && x.o[ok ? x.a : (x.a + 1) % x.o.length].dk)) next(); } else if (x.qq) choose(ok ? x.qq.a : (x.qq.a + 1) % 3); else if (x.k === 'type') submitText(ok ? x.acc[0] : 'wrong'); else if (x.k === 'order') { V.built = []; const T = tileText(x.en); const used = new Set(); T.forEach(t => { const i = x.tiles.findIndex((y, j) => y === t && !used.has(j)); used.add(i); V.built.push(i); }); if (!ok) V.built.reverse(); drawTiles(); submitOrder(); } else if (x.k === 'teach') submitText(x.w); else next(); };
+window.until = (f, ok = true) => { let n = 0; while (ss && n++ < 600 && !f(cur())) step1(ok); return ss ? [n, step(), cur().k, cur().type || ''] : 'end'; };

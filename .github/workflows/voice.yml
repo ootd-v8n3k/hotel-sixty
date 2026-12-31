@@ -1,0 +1,34 @@
+name: voice
+on:
+  push:
+    branches: [main]
+    paths: ["data/w*.js", "tools/**", "js/cliplist.js", ".github/workflows/voice.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: voice, cancel-in-progress: false }
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: List the sentences
+        run: node tools/list.js > /tmp/clips.json
+      - name: Install the voice
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "kokoro>=0.9.4" soundfile faster-whisper
+      - name: Record what is missing
+        run: python tools/voice.py /tmp/clips.json
+      - name: Save the recordings
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A audio data/clips.js
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Add recordings"
+          git pull -q --rebase && git push -q
