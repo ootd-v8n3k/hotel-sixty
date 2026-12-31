@@ -1,0 +1,61 @@
+받아 적기가 원문과 달랐던 소리 (낱말은 받아 적기가 틀리는 일이 많음)
+cc0c0364	I		Bye!
+406f344d	are		Larr.
+6815c86c	key		Okay.
+ef772f79	No. It's Sora.	Jun	Know it's Sora.
+464bc5aa	know		Now.
+42454824	to		as you
+978522a1	sleeps		Asleeps
+a0da5554	C.		See?
+6e7111a7	I am Jun.		I am John.
+28999611	new		Now.
+5c47afa9	we		Oui.
+2e029187	Jun is new. He is a student.		John is new. He is a student.
+fc166518	Is Jun at the desk?		Is John at the desk?
+61dc9060	Sora? She is a guest here!	Mina	Sora, she's a guest here.
+8248749b	knows		No's
+64663ded	Jun... He wants lunch.	Mina	John, he wants lunch.
+01c3ac8d	how		Hello
+26748c97	Sora... You are late.	Man	SARA YOU ARE LATE
+58379644	This is Jun.		This is John.
+66d3ae92	This is Jun.	N	This is John.
+af9c741a	My name is Jun.	Jun	My name is John.
+c5b4c039	Jun and Mina are friends. They are students.		John and Mina are friends. They are students.
+f056b685	Where is my bag?		Where's my bag?
+33e3c3d5	Jun is at the desk.		John is at the desk.
+0964bc5d	letter		A letter
+725f53d4	wants		Once.
+f4b48d8c	her		If I...
+20c84989	Sora is here! And we have the letters.	Jun	Sara is here, and we have the letters.
+e6682a7f	Jun, who do you see?	Mina	John, who do you see?
+7b6b7f7a	Jun... I see a man.	Mina	John, I see a man.
+e40c292c	a		Bye.
+a2b42a63	My name is Jun.		My name is John.
+926b1d8e	Jun is a student.	N	John is a studenter.
+49877105	Jun and Mina are friends.		John and Mina are friends.
+f36fe5d3	she's		as she is.
+62366ffa	no		Now.
+00f0e6aa	your		You're.
+b29c1b99	Who are you? I'm Jun.		Who are you? I'm John.
+4b4917fd	Jun eats lunch here.		John eats lunch here.
+4384ee5c	Mr. Han knows Daniel!	Jun	Mr. Hand knows Daniel.
+b526ec40	see		Essay
+5102b080	Jun is a student.		John is a student.
+5c3ae3b6	he		Here.
+d822d4ff	they		They ha-
+e518f6e5	Mina and Jun are friends.		Mina and John are friends.
+f94a08cd	keys		It is.
+01f3bbca	But Mr. Han knows you.	Jun	But Mr. Hand knows you.
+7135b5f6	Does Mina know Sora?		does mean a no-sora.
+1a46ff32	Jun is new.		John is new.
+3e4b5645	I am Jun. I am a student.	Jun	I am John, I am a student.
+4280c64f	Jun, this is Mr. Han.	Mina	John, this is Mr. Han.
+4064c277	we're		Where?
+2af42a8f	who		Ew.
+7e7b4af3	Yes, I am. I'm Jun. What is your name?	Jun	Yes, I am. I'm John. What is your name?
+84c2103a	Jun is at the door.		John is at the door.
+2a701b38	My key is here.		Mikey is here.
+61686719	They want a big bed.		They want a big bet.
+a2780a89	speak		As big
+c96a9d38	Jun doesn't sleep at night.		John doesn't sleep at night.
+59167492	finish		Vanish
